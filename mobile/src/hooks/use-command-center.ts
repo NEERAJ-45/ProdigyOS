@@ -1,12 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 
-import { apiGet } from '@/api/client';
-import type { CommandCenterData, DataSource } from '@/api/types';
+import { ApiError, apiGet } from '@/api/client';
+import type { CommandCenterData, DataSource, DemoReason } from '@/api/types';
 import { demoCommandCenter } from '@/data/demo-command-center';
 
 export type CommandCenterResult = {
   data: CommandCenterData;
   source: DataSource;
+  reason?: DemoReason;
 };
 
 export function useCommandCenter() {
@@ -16,8 +17,10 @@ export function useCommandCenter() {
       try {
         const data = await apiGet<CommandCenterData>('/api/db/command-center');
         return { data, source: 'live' as const };
-      } catch {
-        return { data: demoCommandCenter, source: 'demo' as const };
+      } catch (error) {
+        const reason: DemoReason =
+          error instanceof ApiError && error.status === 401 ? 'unauthorized' : 'offline';
+        return { data: demoCommandCenter, source: 'demo' as const, reason };
       }
     },
     staleTime: 5 * 60 * 1000,

@@ -31,8 +31,7 @@ export function StatTile({
 
 const styles = StyleSheet.create({
   tile: {
-    flexBasis: '47%',
-    flexGrow: 1,
+    width: '48%',
     gap: 6,
     padding: 14,
     borderRadius: radius.lg,

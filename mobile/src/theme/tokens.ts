@@ -15,6 +15,7 @@ export const colors = {
   accentPressed: '#4b568f',
   accentText: '#adb6df',
   accentSubtle: '#1d2340',
+  onAccent: '#ffffff',
 
   success: '#4b9478',
   successText: '#86c4ab',

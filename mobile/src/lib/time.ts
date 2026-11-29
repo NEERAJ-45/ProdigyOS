@@ -1,14 +1,18 @@
 export function relativeTime(iso: string, now = Date.now()): string {
-  const diff = new Date(iso).getTime() - now;
-  const abs = Math.abs(diff);
-  const minute = 60_000;
-  const hour = 60 * minute;
-  const day = 24 * hour;
+  const then = new Date(iso).getTime();
+  if (Number.isNaN(then)) return '';
 
-  const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
-  if (abs < hour) return rtf.format(Math.round(diff / minute), 'minute');
-  if (abs < day) return rtf.format(Math.round(diff / hour), 'hour');
-  return rtf.format(Math.round(diff / day), 'day');
+  const minutes = Math.round((now - then) / 60_000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes}m ago`;
+
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+
+  const days = Math.round(hours / 24);
+  if (days < 7) return `${days}d ago`;
+
+  return new Date(iso).toLocaleDateString('en-US', { day: 'numeric', month: 'short' });
 }
 
 export function todayLabel(date = new Date()): string {

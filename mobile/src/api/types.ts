@@ -44,3 +44,5 @@ export type CommandCenterData = {
 };
 
 export type DataSource = 'live' | 'demo';
+
+export type DemoReason = 'unauthorized' | 'offline';
