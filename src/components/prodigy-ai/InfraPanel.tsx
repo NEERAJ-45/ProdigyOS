@@ -140,40 +140,7 @@ export function InfraPanel({
 
   return (
     <div className="space-y-4">
-      <Card className="p-4">
-        <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-          <Boxes className="h-3.5 w-3.5" /> Server
-        </div>
-        <div className="grid grid-cols-2 gap-3 text-sm">
-          <div className="space-y-1">
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Server className="h-3 w-3" /> Docker
-            </div>
-            <p className="font-medium">{runtime ? runtime.dockerVersion : '—'}</p>
-          </div>
-          <div className="space-y-1">
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Cpu className="h-3 w-3" /> CPUs
-            </div>
-            <p className="font-medium">{runtime ? runtime.cpus : '—'}</p>
-          </div>
-          <div className="space-y-1">
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <HardDrive className="h-3 w-3" /> Memory
-            </div>
-            <p className="font-medium">{runtime ? formatBytes(runtime.memTotal) : '—'}</p>
-          </div>
-          <div className="space-y-1">
-            <div className="text-xs text-muted-foreground">Agents running</div>
-            <p className="font-medium">
-              {runtime ? `${runtime.running} / ${runtime.instances}` : '—'}
-              {runtime && runtime.tasksRunning > 0 && (
-                <span className="ml-2 text-xs text-amber-400">{runtime.tasksRunning} task(s)</span>
-              )}
-            </p>
-          </div>
-        </div>
-      </Card>
+      
 
       <Card className="p-4">
         <div className="mb-3 flex items-center justify-between">

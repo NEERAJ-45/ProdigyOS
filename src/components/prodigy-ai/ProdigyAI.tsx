@@ -8,7 +8,6 @@ import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { api, errorMessage } from './client';
 import { InfraPanel } from './InfraPanel';
-import { TaskConsole } from './TaskConsole';
 import { useProdigy } from './use-prodigy';
 
 const TerminalView = dynamic(() => import('./TerminalView').then((module) => module.TerminalView), { ssr: false });
@@ -19,10 +18,6 @@ export function ProdigyAI() {
     runtime,
     workspaces,
     instances,
-    tasks,
-    detail,
-    activeId,
-    setActiveId,
     offline,
     offlineError,
     error,
@@ -31,7 +26,6 @@ export function ProdigyAI() {
     retry,
   } = useProdigy();
   const [workspaceId, setWorkspaceId] = useState('');
-  const [tab, setTab] = useState<'agent' | 'terminal'>('agent');
   const bootstrapped = useRef(false);
 
   useEffect(() => {
@@ -65,7 +59,7 @@ export function ProdigyAI() {
           <div>
             <h1 className="text-xl font-semibold leading-tight">ProdigyAI</h1>
             <p className="text-sm text-muted-foreground">
-              Your in-house agent — edits ProdigyOS server files and manages its database.
+              Work directly in the workspace terminal — OpenCode, git, and the server are one command away.
             </p>
           </div>
         </div>
@@ -163,48 +157,9 @@ AGENTDOCK_DEFAULT_WORKSPACE=${meta?.defaultWorkspace || '/absolute/path/to/prodi
             setError={setError}
           />
           <div className="flex min-h-0 flex-col gap-3">
-            <div className="flex w-fit items-center gap-1 rounded-lg border p-1 text-xs">
-              <button
-                type="button"
-                onClick={() => setTab('agent')}
-                className={cn(
-                  'rounded-md px-3 py-1.5 transition-colors',
-                  tab === 'agent' ? 'bg-accent text-foreground' : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                Agent
-              </button>
-              <button
-                type="button"
-                onClick={() => setTab('terminal')}
-                className={cn(
-                  'rounded-md px-3 py-1.5 transition-colors',
-                  tab === 'terminal' ? 'bg-accent text-foreground' : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                Terminal
-              </button>
-            </div>
-
-            {tab === 'agent' ? (
-              <TaskConsole
-                meta={meta}
-                workspaces={workspaces}
-                instances={instances}
-                tasks={tasks}
-                detail={detail}
-                activeId={activeId}
-                setActiveId={setActiveId}
-                workspaceId={workspaceId}
-                onWorkspaceChange={setWorkspaceId}
-                refresh={refresh}
-                setError={setError}
-              />
-            ) : (
-              <Card className="flex min-h-[26rem] flex-1 flex-col overflow-hidden p-0">
-                <TerminalView instances={instances} workspaceId={workspaceId} />
-              </Card>
-            )}
+            <Card className="flex min-h-[26rem] flex-1 flex-col overflow-hidden p-0">
+              <TerminalView instances={instances} workspaceId={workspaceId} />
+            </Card>
           </div>
         </div>
       )}
