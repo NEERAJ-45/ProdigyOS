@@ -1,5 +1,6 @@
 import { API_BASE } from '@/api/client';
 import {
+  getCookieHeader,
   parseAuthCookies,
   setCookieHeader,
   toCookieHeader,
@@ -17,8 +18,12 @@ async function readSetCookie(res: Response): Promise<string | null> {
 }
 
 export async function fetchSession(): Promise<SessionUser | null> {
+  const cookie = await getCookieHeader();
   const res = await fetch(`${API_BASE}/api/auth/session`, {
-    headers: { Accept: 'application/json' },
+    headers: {
+      Accept: 'application/json',
+      ...(cookie ? { Cookie: cookie } : null),
+    },
   });
   if (!res.ok) throw new Error(`Session check failed with ${res.status}`);
   const body = (await res.json()) as { user?: SessionUser } | null;
@@ -61,7 +66,17 @@ export async function login(email: string, password: string): Promise<SessionUse
 
   const cookies = parseAuthCookies(await readSetCookie(res));
   const sessionEntry = Object.entries(cookies).find(([name]) => name.includes('session-token'));
-  if (!sessionEntry) throw new Error('Incorrect email or password');
+  if (!sessionEntry) {
+    const payload = (await res.json().catch(() => null)) as { url?: string } | null;
+    const match = payload?.url?.match(/[?&]error=([^&]+)/);
+    const code = match ? decodeURIComponent(match[1]) : null;
+    if (!code || code === 'CredentialsSignin') {
+      throw new Error('Incorrect email or password');
+    }
+    throw new Error(
+      `Sign-in failed (${code}). After 5 failed attempts the account locks for 15 minutes.`,
+    );
+  }
 
   await setCookieHeader(toCookieHeader(Object.fromEntries([sessionEntry])));
   const user = await fetchSession();

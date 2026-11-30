@@ -111,7 +111,7 @@ export function Button({
 }
 
 const styles = StyleSheet.create({
-  fieldWrap: { gap: 6, flex: 1 },
+  fieldWrap: { gap: 6 },
   input: {
     minHeight: 44,
     paddingHorizontal: space.md,
