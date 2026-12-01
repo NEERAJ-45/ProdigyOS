@@ -24,6 +24,8 @@ import { useProfile } from '@/components/providers/ProfileProvider';
 import { useProjectsQuery, useCreateProject, useUpdateProject, useDeleteProject } from '@/hooks/use-projects';
 import { useObjectUrl } from '@/hooks/use-object-url';
 import { ErrorBoundary } from '@/components/shared/ErrorBoundary';
+import { saveProjectsCache } from '@/lib/projects-cache';
+import { STORAGE_KEYS } from '@/lib/storage-keys';
 
 type ProjectStatus = 'IDEA' | 'IN_PROGRESS' | 'COMPLETED' | 'MAINTAINING' | 'ARCHIVED';
 
@@ -47,7 +49,7 @@ interface Project {
   lessons: string;
 }
 
-const STORAGE_KEY = 'projects-data';
+const STORAGE_KEY = STORAGE_KEYS.PROJECTS_DATA;
 
 const statusConfig: Record<ProjectStatus, { label: string; className: string }> = {
   IDEA: { label: 'Idea', className: 'bg-zinc-800 text-zinc-300 border-zinc-700' },
@@ -307,7 +309,7 @@ function ProjectsPageContent() {
 
     if (projectsData?.projects?.length) {
       setProjects(projectsData.projects as Project[]);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(projectsData.projects));
+      saveProjectsCache(projectsData.projects);
       return;
     }
 
@@ -319,7 +321,7 @@ function ProjectsPageContent() {
 
   React.useEffect(() => {
     if (!mounted) return;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
+    saveProjectsCache(projects);
   }, [projects, mounted]);
 
   function openAdd() {
