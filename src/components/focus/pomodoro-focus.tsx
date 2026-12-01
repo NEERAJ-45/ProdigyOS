@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
   Maximize2,
   Minimize2,
@@ -410,6 +410,11 @@ export default function PomodoroFocus() {
   const soundNodesRef = useRef<Partial<Record<AmbientSoundKey, AmbientVoice>>>({});
   const audioCtxRef = useRef<AudioContext | null>(null);
   const emberRef = useRef<HTMLDivElement>(null);
+  const [emberContainer, setEmberContainer] = useState<HTMLDivElement | null>(null);
+  const setEmberNode = useCallback((node: HTMLDivElement | null) => {
+    emberRef.current = node;
+    setEmberContainer(node);
+  }, []);
 
   function getAudioCtx(): AudioContext {
     if (!audioCtxRef.current) {
@@ -602,7 +607,7 @@ export default function PomodoroFocus() {
 
   return (
     <div
-      ref={emberRef}
+      ref={setEmberNode}
       className="relative flex h-full w-full flex-col overflow-hidden bg-background text-zinc-100"
     >
       <header className="relative z-20 flex items-center justify-between px-6 pt-5">
@@ -781,7 +786,7 @@ export default function PomodoroFocus() {
       <Sheet open={tasksOpen} onOpenChange={setTasksOpen}>
         <SheetContent
           side="left"
-          container={emberRef.current}
+          container={emberContainer}
           className="flex w-full flex-col gap-0 border-zinc-800 bg-zinc-950 p-6 sm:max-w-sm"
         >
           <SheetHeader className="p-0">
@@ -881,7 +886,7 @@ export default function PomodoroFocus() {
       <Sheet open={settingsOpen} onOpenChange={setSettingsOpen}>
         <SheetContent
           side="right"
-          container={emberRef.current}
+          container={emberContainer}
           className="flex w-full flex-col gap-0 overflow-y-auto border-zinc-800 bg-zinc-950 p-6 sm:max-w-sm"
         >
           <SheetHeader className="p-0">
