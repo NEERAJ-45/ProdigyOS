@@ -5,35 +5,26 @@ import {
   ChevronLeft,
   ChevronRight,
   Pencil,
+  Plus,
   Trash2,
 } from 'lucide-react-native';
-import { useEffect, useMemo, useState } from 'react';
-import { Alert, ScrollView } from 'react-native';
-import Animated, {
-  Easing,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-  type SharedValue,
-} from 'react-native-reanimated';
+import { useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 
 import { ScreenShell } from '@/components/layout/screen-shell';
-import { Box } from '@/components/ui/box';
-import { Button, ButtonText } from '@/components/ui/button';
-import { Input, InputField } from '@/components/ui/input';
-import {
-  Modal,
-  ModalBackdrop,
-  ModalBody,
-  ModalContent,
-  ModalFooter,
-  ModalHeader,
-} from '@/components/ui/modal';
-import { Pressable } from '@/components/ui/pressable';
-import { Spinner } from '@/components/ui/spinner';
-import { Text } from '@/components/ui/text/index';
+import { Button, TextField } from '@/components/ui/controls';
+import { Card } from '@/components/ui/surface';
+import { AppText } from '@/components/ui/text';
 import {
   useCreateScheduleEvent,
   useDeleteScheduleEvent,
@@ -44,7 +35,7 @@ import {
   type ScheduleEventFields,
 } from '@/hooks/use-schedule-plans';
 import { formatDate } from '@/lib/revision-scheduler';
-import { colors } from '@/theme/tokens';
+import { colors, radius, space } from '@/theme/tokens';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = [
@@ -91,41 +82,6 @@ function monthCells(month: Date): Date[] {
   });
 }
 
-function FireBadge({
-  pending,
-  total,
-  pulse,
-}: {
-  pending: number;
-  total: number;
-  pulse: SharedValue<number>;
-}) {
-  const reduced = useReducedMotion();
-  const active = pending > 0;
-  const animated = useAnimatedStyle(() => {
-    if (reduced || !active) return {};
-    return {
-      transform: [{ scale: 0.9 + pulse.value * 0.18 }],
-      opacity: 0.78 + pulse.value * 0.22,
-    };
-  });
-
-  if (total === 0) return null;
-
-  return (
-    <Animated.View
-      style={[{ flexDirection: 'row', alignItems: 'center', gap: 1 }, !active && { opacity: 0.35 }, animated]}
-    >
-      <Text size="2xs" style={{ fontSize: 13, lineHeight: 16 }}>{'🔥'}</Text>
-      {total > 1 ? (
-        <Text size="2xs" className={active ? 'text-primary' : 'text-muted-foreground'}>
-          {total}
-        </Text>
-      ) : null}
-    </Animated.View>
-  );
-}
-
 export default function CalendarScreen() {
   const router = useRouter();
   const { data: plans = [], isLoading } = useSchedulePlans();
@@ -137,22 +93,11 @@ export default function CalendarScreen() {
   const [activeId, setActiveId] = useState<string | undefined>(undefined);
   const [month, setMonth] = useState(() => new Date());
   const [selectedDate, setSelectedDate] = useState(() => formatDate(new Date()));
+  const [dayOpen, setDayOpen] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<ScheduleEvent | null>(null);
   const [form, setForm] = useState<FormState>(() => emptyForm(formatDate(new Date())));
   const [formError, setFormError] = useState('');
-
-  const pulse = useSharedValue(0);
-  const reducedMotion = useReducedMotion();
-  useEffect(() => {
-    if (reducedMotion) return;
-    // eslint-disable-next-line react-hooks/immutability -- reanimated shared values are mutable
-    pulse.value = withRepeat(
-      withTiming(1, { duration: 1200, easing: Easing.inOut(Easing.quad) }),
-      -1,
-      true,
-    );
-  }, [pulse, reducedMotion]);
 
   const activePlan = plans.find((plan) => plan.scheduleId === activeId) ?? plans[0];
   const todayKey = formatDate(new Date());
@@ -168,7 +113,6 @@ export default function CalendarScreen() {
   }, [activePlan]);
 
   const selectedEvents = eventsByDate.get(selectedDate) ?? [];
-  const selectedDone = selectedEvents.filter((event) => event.completed).length;
   const cells = monthCells(month);
 
   const toggle = (event: ScheduleEvent) => {
@@ -184,6 +128,7 @@ export default function CalendarScreen() {
     setEditing(null);
     setForm(emptyForm(date));
     setFormError('');
+    setDayOpen(false);
     setFormOpen(true);
   };
 
@@ -197,6 +142,7 @@ export default function CalendarScreen() {
       endTime: event.endTime ?? '',
     });
     setFormError('');
+    setDayOpen(false);
     setFormOpen(true);
   };
 
@@ -267,292 +213,389 @@ export default function CalendarScreen() {
 
   return (
     <ScreenShell>
-      <Box className="flex-row items-center gap-3">
+      <View style={styles.topRow}>
         <Pressable
           onPress={() => router.back()}
+          hitSlop={10}
           accessibilityRole="button"
           accessibilityLabel="Back"
-          className="h-10 w-10 items-center justify-center rounded-xl border border-border bg-secondary"
+          style={styles.backButton}
         >
-          <ArrowLeft size={18} color={colors.text} />
+          <ArrowLeft size={16} color={colors.text} />
         </Pressable>
-        <Text size="xl" bold numberOfLines={1} className="flex-1">
+        <AppText variant="title" accessibilityRole="header">
           {activePlan?.name ?? 'Calendar'}
-        </Text>
-      </Box>
+        </AppText>
+      </View>
 
       {plans.length > 1 ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: 8, paddingBottom: 8 }}
-        >
-          {plans.map((plan, index) => {
-            const active = plan.scheduleId === activePlan?.scheduleId;
-            return (
-              <Pressable
-                key={plan.scheduleId}
-                onPress={() => {
-                  setActiveId(plan.scheduleId);
-                  setSelectedDate(plan.startDate);
-                  const [y, m, d] = plan.startDate.split('-').map(Number);
-                  setMonth(new Date(y, m - 1, d));
-                }}
-                className={`rounded-lg px-3 py-2 ${active ? 'bg-primary' : 'bg-secondary'}`}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
+          {plans.map((plan, index) => (
+            <Pressable
+              key={plan.scheduleId}
+              onPress={() => {
+                setActiveId(plan.scheduleId);
+                setSelectedDate(plan.startDate);
+                const [y, m, d] = plan.startDate.split('-').map(Number);
+                setMonth(new Date(y, m - 1, d));
+              }}
+              style={[
+                styles.tab,
+                plan.scheduleId === activePlan?.scheduleId && styles.tabActive,
+              ]}
+            >
+              <AppText
+                variant="label"
+                tabular
+                color={
+                  plan.scheduleId === activePlan?.scheduleId
+                    ? colors.onAccent
+                    : colors.textSecondary
+                }
               >
-                <Text size="xs" className={active ? 'text-primary-foreground' : 'text-muted-foreground'}>
-                  Tab {index + 1}
-                </Text>
-              </Pressable>
-            );
-          })}
+                Tab {index + 1}
+              </AppText>
+            </Pressable>
+          ))}
         </ScrollView>
       ) : null}
 
       {isLoading ? (
-        <Box className="items-center py-10">
-          <Spinner />
-        </Box>
+        <View style={styles.loading}>
+          <ActivityIndicator color={colors.accentText} />
+        </View>
       ) : !activePlan ? (
-        <Box className="rounded-2xl border border-border bg-card p-4">
-          <Text className="text-center text-muted-foreground">
+        <Card>
+          <AppText variant="body" color={colors.textSecondary} style={styles.emptyText}>
             No schedule yet. Import one from the web dashboard.
-          </Text>
-        </Box>
+          </AppText>
+        </Card>
       ) : (
         <>
-          <Box className="gap-3 rounded-2xl border border-border bg-card p-3">
-            <Box className="flex-row items-center justify-between">
+          <Card style={styles.gridCard}>
+            <View style={styles.monthRow}>
               <Pressable
                 accessibilityLabel="Previous month"
+                hitSlop={8}
                 onPress={() =>
                   setMonth((value) => new Date(value.getFullYear(), value.getMonth() - 1, 1))
                 }
-                className="h-10 w-10 items-center justify-center rounded-lg border border-border bg-secondary"
               >
-                <ChevronLeft size={18} color={colors.textSecondary} />
+                <ChevronLeft size={16} color={colors.textSecondary} />
               </Pressable>
-              <Text size="lg" bold>{monthLabel(month)}</Text>
+              <AppText variant="label">{monthLabel(month)}</AppText>
               <Pressable
                 accessibilityLabel="Next month"
+                hitSlop={8}
                 onPress={() =>
                   setMonth((value) => new Date(value.getFullYear(), value.getMonth() + 1, 1))
                 }
-                className="h-10 w-10 items-center justify-center rounded-lg border border-border bg-secondary"
               >
-                <ChevronRight size={18} color={colors.textSecondary} />
+                <ChevronRight size={16} color={colors.textSecondary} />
               </Pressable>
-            </Box>
+            </View>
 
-            <Box className="flex-row pt-1">
+            <View style={styles.weekRow}>
               {WEEKDAYS.map((day) => (
-                <Text key={day} size="2xs" className="w-[14.2857%] text-center text-muted-foreground">
+                <AppText
+                  key={day}
+                  variant="overline"
+                  color={colors.textTertiary}
+                  style={styles.weekday}
+                >
                   {day}
-                </Text>
+                </AppText>
               ))}
-            </Box>
+            </View>
 
-            <Box className="flex-row flex-wrap">
+            <View style={styles.grid}>
               {cells.map((date) => {
                 const key = formatDate(date);
                 const dayEvents = eventsByDate.get(key) ?? [];
-                const pending = dayEvents.filter((event) => !event.completed).length;
+                const done = dayEvents.filter((event) => event.completed).length;
                 const inMonth = date.getMonth() === month.getMonth();
-                const isSelected = key === selectedDate;
-                const isToday = key === todayKey;
                 return (
                   <Pressable
                     key={key}
-                    onPress={() => setSelectedDate(key)}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: isSelected }}
+                    onPress={() => {
+                      setSelectedDate(key);
+                      setDayOpen(true);
+                    }}
                     accessibilityLabel={`${longDate(key)}${
                       dayEvents.length ? `, ${dayEvents.length} scheduled` : ', nothing scheduled'
                     }`}
-                    className={`w-[14.2857%] min-h-[52px] items-center gap-1 border pt-1.5 ${
-                      isSelected
-                        ? 'border-primary bg-secondary'
-                        : isToday
-                          ? 'border-primary'
-                          : 'border-border'
-                    } ${inMonth ? '' : 'opacity-40'}`}
+                    style={[
+                      styles.cell,
+                      !inMonth && styles.cellDim,
+                      key === selectedDate && styles.cellSelected,
+                    ]}
                   >
-                    <Text
-                      size="2xs"
-                      className={isSelected || isToday ? 'text-primary' : 'text-muted-foreground'}
-                    >
-                      {date.getDate()}
-                    </Text>
-                    {dayEvents.length > 0 ? (
-                      <FireBadge pending={pending} total={dayEvents.length} pulse={pulse} />
+                    <View style={styles.cellTop}>
+                      <AppText
+                        variant="caption"
+                        color={key === todayKey ? colors.text : colors.textTertiary}
+                      >
+                        {date.getDate()}
+                      </AppText>
+                      {dayEvents.length > 0 ? (
+                        <AppText variant="overline" color={colors.textTertiary}>
+                          {done}/{dayEvents.length}
+                        </AppText>
+                      ) : null}
+                    </View>
+                    {dayEvents.slice(0, 2).map((event) => (
+                      <View
+                        key={event.id}
+                        style={[styles.chip, event.completed && styles.chipDone]}
+                      >
+                        <AppText
+                          variant="overline"
+                          color={event.completed ? colors.textTertiary : colors.text}
+                          numberOfLines={1}
+                          style={styles.chipText}
+                        >
+                          {event.startTime ? `${event.startTime} ` : ''}
+                          {event.title}
+                        </AppText>
+                      </View>
+                    ))}
+                    {dayEvents.length > 2 ? (
+                      <AppText variant="overline" color={colors.textTertiary}>
+                        +{dayEvents.length - 2} more
+                      </AppText>
                     ) : null}
                   </Pressable>
                 );
               })}
-            </Box>
-          </Box>
+            </View>
+          </Card>
 
-          <Box className="gap-3 rounded-2xl border border-border bg-card p-4">
-            <Box className="flex-row items-center gap-3">
-              <Box className="flex-1">
-                <Text size="lg" bold>{longDate(selectedDate)}</Text>
-                <Text size="xs" className="text-muted-foreground">
-                  {selectedEvents.length
-                    ? `${selectedDone} of ${selectedEvents.length} done`
-                    : 'Nothing scheduled'}
-                </Text>
-              </Box>
-            </Box>
-
-            {selectedEvents.length === 0 ? (
-              <Text size="xs" className="text-muted-foreground">
-                No tasks on this day yet.
-              </Text>
-            ) : (
-              <Box className="gap-1">
-                {selectedEvents.map((event) => (
-                  <Box key={event.id} className="min-h-[44px] flex-row items-center gap-3 py-1">
-                    <Pressable
-                      onPress={() => toggle(event)}
-                      accessibilityRole="checkbox"
-                      accessibilityState={{ checked: event.completed }}
-                      accessibilityLabel={`Mark ${event.title} complete`}
-                      className={`h-6 w-6 items-center justify-center rounded-md border-2 ${
-                        event.completed ? 'border-primary bg-primary' : 'border-border'
-                      }`}
-                    >
-                      {event.completed ? <Check size={13} color={colors.bg} /> : null}
-                    </Pressable>
-                    <Box className="flex-1">
-                      <Text
-                        size="sm"
-                        bold
-                        numberOfLines={2}
-                        className={event.completed ? 'text-muted-foreground line-through' : 'text-foreground'}
-                      >
-                        {event.title}
-                      </Text>
-                      <Text size="2xs" numberOfLines={1} className="text-muted-foreground">
-                        {event.category}
-                        {event.startTime
-                          ? ` · ${event.startTime}${event.endTime ? `–${event.endTime}` : ''}`
-                          : ''}
-                      </Text>
-                    </Box>
-                    <Pressable
-                      onPress={() => openEdit(event)}
-                      accessibilityLabel={`Edit ${event.title}`}
-                      className="h-10 w-10 items-center justify-center rounded-lg"
-                    >
-                      <Pencil size={16} color={colors.textSecondary} />
-                    </Pressable>
-                    <Pressable
-                      onPress={() => confirmDelete(event)}
-                      accessibilityLabel={`Delete ${event.title}`}
-                      className="h-10 w-10 items-center justify-center rounded-lg"
-                    >
-                      <Trash2 size={16} color={colors.textSecondary} />
-                    </Pressable>
-                  </Box>
-                ))}
-              </Box>
-            )}
-          </Box>
-
-          <Button onPress={() => openAdd(selectedDate)} className="w-full">
-            <ButtonText>Add task</ButtonText>
-          </Button>
+          <Button
+            label="Add task"
+            onPress={() => openAdd(selectedDate)}
+            icon={<Plus size={16} color={colors.onAccent} />}
+          />
         </>
       )}
 
-      <Modal isOpen={formOpen} onClose={() => setFormOpen(false)}>
-        <ModalBackdrop />
-        <ModalContent className="w-[92%] max-w-[420px]">
-          <ModalHeader>
-            <Text size="lg" bold>{editing ? 'Edit task' : 'Add task'}</Text>
-          </ModalHeader>
-          <ModalBody className="gap-3">
-            <Text size="xs" className="text-muted-foreground">
+      <Modal visible={dayOpen} transparent animationType="fade" onRequestClose={() => setDayOpen(false)}>
+        <View style={styles.overlay}>
+          <Card style={styles.dialog}>
+            <View style={styles.dialogTitle}>
+              <View style={styles.flex}>
+                <AppText variant="heading">{longDate(selectedDate)}</AppText>
+                <AppText variant="caption" color={colors.textSecondary}>
+                  {selectedEvents.length
+                    ? `${selectedEvents.length} scheduled`
+                    : 'Nothing scheduled'}
+                </AppText>
+              </View>
+              <Pressable onPress={() => setDayOpen(false)} hitSlop={8} accessibilityLabel="Close">
+                <AppText variant="label" color={colors.textSecondary}>
+                  Close
+                </AppText>
+              </Pressable>
+            </View>
+
+            <ScrollView style={styles.dayList} contentContainerStyle={styles.dayListContent}>
+              {selectedEvents.map((event) => (
+                <View key={event.id} style={styles.eventRow}>
+                  <Pressable
+                    onPress={() => toggle(event)}
+                    hitSlop={8}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: event.completed }}
+                    accessibilityLabel={`Mark ${event.title} complete`}
+                    style={[styles.eventBox, event.completed && styles.eventBoxChecked]}
+                  >
+                    {event.completed ? <Check size={12} color={colors.onAccent} /> : null}
+                  </Pressable>
+                  <View style={styles.flex}>
+                    <AppText
+                      variant="bodyStrong"
+                      color={event.completed ? colors.textTertiary : colors.text}
+                      style={event.completed ? styles.strike : undefined}
+                      numberOfLines={2}
+                    >
+                      {event.title}
+                    </AppText>
+                    <AppText variant="caption" color={colors.textTertiary} numberOfLines={1}>
+                      {event.category}
+                      {event.startTime
+                        ? ` · ${event.startTime}${event.endTime ? `–${event.endTime}` : ''}`
+                        : ''}
+                    </AppText>
+                  </View>
+                  <Pressable onPress={() => openEdit(event)} hitSlop={8} accessibilityLabel={`Edit ${event.title}`}>
+                    <Pencil size={14} color={colors.textSecondary} />
+                  </Pressable>
+                  <Pressable onPress={() => confirmDelete(event)} hitSlop={8} accessibilityLabel={`Delete ${event.title}`}>
+                    <Trash2 size={14} color={colors.textSecondary} />
+                  </Pressable>
+                </View>
+              ))}
+            </ScrollView>
+
+            <Button
+              label="Add task"
+              variant="secondary"
+              onPress={() => openAdd(selectedDate)}
+              icon={<Plus size={16} color={colors.text} />}
+            />
+          </Card>
+        </View>
+      </Modal>
+
+      <Modal visible={formOpen} transparent animationType="fade" onRequestClose={() => setFormOpen(false)}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.overlay}
+        >
+          <Card style={styles.dialog}>
+            <View style={styles.dialogTitle}>
+              <AppText variant="heading">{editing ? 'Edit task' : 'Add task'}</AppText>
+            </View>
+            <AppText variant="caption" color={colors.textSecondary}>
               {editing ? 'Changes are saved to this schedule.' : 'Adds a task to this schedule.'}
-            </Text>
+            </AppText>
 
-            <Box className="gap-1">
-              <Text size="2xs" className="text-muted-foreground">Task title</Text>
-              <Input className="rounded-lg border-border bg-background">
-                <InputField
-                  value={form.title}
-                  onChangeText={(title) => setForm({ ...form, title })}
-                  placeholder="Task title"
-                  autoFocus
-                  className="text-foreground"
-                />
-              </Input>
-            </Box>
-
-            <Box className="flex-row gap-3">
-              <Box className="flex-1 gap-1">
-                <Text size="2xs" className="text-muted-foreground">Date</Text>
-                <Input className="rounded-lg border-border bg-background">
-                  <InputField
-                    value={form.date}
-                    onChangeText={(date) => setForm({ ...form, date })}
-                    placeholder="YYYY-MM-DD"
-                    className="text-foreground"
-                  />
-                </Input>
-              </Box>
-              <Box className="flex-1 gap-1">
-                <Text size="2xs" className="text-muted-foreground">Category</Text>
-                <Input className="rounded-lg border-border bg-background">
-                  <InputField
-                    value={form.category}
-                    onChangeText={(category) => setForm({ ...form, category })}
-                    placeholder="General"
-                    className="text-foreground"
-                  />
-                </Input>
-              </Box>
-            </Box>
-
-            <Box className="flex-row gap-3">
-              <Box className="flex-1 gap-1">
-                <Text size="2xs" className="text-muted-foreground">Start</Text>
-                <Input className="rounded-lg border-border bg-background">
-                  <InputField
-                    value={form.startTime}
-                    onChangeText={(startTime) => setForm({ ...form, startTime })}
-                    placeholder="09:00"
-                    className="text-foreground"
-                  />
-                </Input>
-              </Box>
-              <Box className="flex-1 gap-1">
-                <Text size="2xs" className="text-muted-foreground">End</Text>
-                <Input className="rounded-lg border-border bg-background">
-                  <InputField
-                    value={form.endTime}
-                    onChangeText={(endTime) => setForm({ ...form, endTime })}
-                    placeholder="10:00"
-                    className="text-foreground"
-                  />
-                </Input>
-              </Box>
-            </Box>
+            <TextField
+              label="Task title"
+              value={form.title}
+              onChangeText={(title) => setForm({ ...form, title })}
+              placeholder="Task title"
+              autoFocus
+            />
+            <View style={styles.formRow}>
+              <TextField
+                label="Date"
+                value={form.date}
+                onChangeText={(date) => setForm({ ...form, date })}
+                placeholder="YYYY-MM-DD"
+                containerStyle={styles.flex}
+              />
+              <TextField
+                label="Category"
+                value={form.category}
+                onChangeText={(category) => setForm({ ...form, category })}
+                placeholder="General"
+                containerStyle={styles.flex}
+              />
+            </View>
+            <View style={styles.formRow}>
+              <TextField
+                label="Start"
+                value={form.startTime}
+                onChangeText={(startTime) => setForm({ ...form, startTime })}
+                placeholder="09:00"
+                containerStyle={styles.flex}
+              />
+              <TextField
+                label="End"
+                value={form.endTime}
+                onChangeText={(endTime) => setForm({ ...form, endTime })}
+                placeholder="10:00"
+                containerStyle={styles.flex}
+              />
+            </View>
 
             {formError ? (
-              <Text size="xs" className="text-destructive">{formError}</Text>
+              <AppText variant="caption" color={colors.dangerText}>
+                {formError}
+              </AppText>
             ) : null}
-          </ModalBody>
-          <ModalFooter className="justify-end gap-2">
-            <Button variant="secondary" onPress={() => setFormOpen(false)}>
-              <ButtonText>Cancel</ButtonText>
-            </Button>
-            <Button onPress={save}>
-              <ButtonText>Save</ButtonText>
-            </Button>
-          </ModalFooter>
-        </ModalContent>
+
+            <View style={styles.dialogFooter}>
+              <Button variant="secondary" label="Cancel" onPress={() => setFormOpen(false)} />
+              <Button label="Save" onPress={save} />
+            </View>
+          </Card>
+        </KeyboardAvoidingView>
       </Modal>
     </ScreenShell>
   );
 }
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  backButton: {
+    width: 34,
+    height: 34,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tabs: { gap: space.sm, paddingBottom: space.sm },
+  tab: { paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: radius.sm },
+  tabActive: { backgroundColor: colors.accent },
+  loading: { paddingVertical: space.xxxl, alignItems: 'center' },
+  emptyText: { textAlign: 'center' },
+
+  gridCard: { gap: space.sm, padding: space.md },
+  monthRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: space.sm,
+    paddingBottom: space.xs,
+  },
+  weekRow: { flexDirection: 'row' },
+  weekday: { width: `${100 / 7}%`, textAlign: 'center' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap' },
+  cell: {
+    width: `${100 / 7}%`,
+    minHeight: 62,
+    padding: 3,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 6,
+  },
+  cellDim: { opacity: 0.45 },
+  cellSelected: { borderColor: colors.accent, borderWidth: 2 },
+  cellTop: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+  },
+  chip: {
+    marginTop: 2,
+    paddingHorizontal: 2,
+    paddingVertical: 1,
+    borderRadius: 3,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.raised,
+  },
+  chipDone: { backgroundColor: colors.sunken, borderColor: colors.border },
+  chipText: { fontSize: 8, lineHeight: 10, letterSpacing: 0 },
+
+  overlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: space.xl,
+  },
+  dialog: { width: '100%', maxWidth: 420, gap: space.md, maxHeight: '85%' },
+  dialogTitle: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  dialogFooter: { flexDirection: 'row', justifyContent: 'flex-end', gap: space.sm },
+  dayList: { flexGrow: 0 },
+  dayListContent: { gap: space.sm },
+  eventRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm },
+  eventBox: {
+    width: 18,
+    height: 18,
+    borderRadius: 4,
+    borderWidth: 1.5,
+    borderColor: colors.borderStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  eventBoxChecked: { backgroundColor: colors.accent, borderColor: colors.accent },
+  strike: { textDecorationLine: 'line-through' },
+  formRow: { flexDirection: 'row', gap: space.md },
+});
