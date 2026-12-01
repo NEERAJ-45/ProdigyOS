@@ -20,7 +20,7 @@ async function request<T>(
   path: string,
   init: { method?: string; body?: unknown; timeoutMs?: number } = {},
 ): Promise<T> {
-  const { method = 'GET', body, timeoutMs = 8000 } = init;
+  const { method = 'GET', body, timeoutMs = 25000 } = init;
   const cookie = await getCookieHeader();
 
   const controller = new AbortController();
