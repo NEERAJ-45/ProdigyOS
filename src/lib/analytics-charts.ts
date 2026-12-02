@@ -57,7 +57,7 @@ function formatShort(date: Date): string {
   return `${MONTHS[date.getMonth()]} ${date.getDate()}`;
 }
 
-function bucketFor(count: number, maxCount: number): HeatmapBucket {
+export function bucketFor(count: number, maxCount: number): HeatmapBucket {
   if (count <= 0) return '0';
   const ratio = count / maxCount;
   if (ratio < 0.25) return '1';
@@ -66,12 +66,21 @@ function bucketFor(count: number, maxCount: number): HeatmapBucket {
   return '4';
 }
 
-export function buildHeatmap(dates: string[], today: Date): HeatmapData {
+export function buildDayCounts(dates: string[]): { counts: Map<string, number>; maxCount: number } {
   const counts = new Map<string, number>();
+  let maxCount = 1;
   dates.forEach((value) => {
     const key = parseDayKey(value);
-    if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
+    if (!key) return;
+    const count = (counts.get(key) ?? 0) + 1;
+    counts.set(key, count);
+    maxCount = Math.max(maxCount, count);
   });
+  return { counts, maxCount };
+}
+
+export function buildHeatmap(dates: string[], today: Date): HeatmapData {
+  const { counts } = buildDayCounts(dates);
 
   const endOfToday = new Date(today);
   endOfToday.setHours(23, 59, 59, 999);
