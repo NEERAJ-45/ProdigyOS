@@ -14,6 +14,11 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sh
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
+import { useAllCompletionsQuery } from '@/hooks/use-completions';
+import { ROADMAPS } from '@/data/roadmaps';
+import { buildDayCounts, bucketFor } from '@/lib/analytics-charts';
+import { FIRE_COLORS, fireTint } from '@/lib/fire-heatmap';
+import { ActivityHeatmap } from '@/components/charts/activity-heatmap';
 
 /* ------------------------------------------------------------------ */
 /* Task mutations (inline so this stays a single file)                 */
@@ -171,6 +176,7 @@ function DaySummary({ count }: { count: number }) {
 
 export default function CalendarPlansPage() {
   const { data, isLoading, error } = useSchedulePlansQuery();
+  const { data: completionsDb } = useAllCompletionsQuery();
   const createPlan = useCreateSchedulePlan();
   const updateEvent = useUpdateScheduleEvent();
   const deletePlan = useDeleteSchedulePlan();
@@ -201,6 +207,29 @@ export default function CalendarPlansPage() {
   const formBusy = createTask.isPending || editTask.isPending;
 
   const reduceMotion = useReducedMotion();
+  const [localDates, setLocalDates] = useState<string[]>([]);
+
+  useEffect(() => {
+    const dates: string[] = [];
+    for (const { storageKey } of ROADMAPS) {
+      try {
+        const raw = localStorage.getItem(storageKey);
+        if (!raw) continue;
+        for (const date of Object.values(JSON.parse(raw))) {
+          if (typeof date === 'string' && date) dates.push(date);
+        }
+      } catch { continue; }
+    }
+    setLocalDates(dates);
+  }, []);
+
+  const activityDates = useMemo(() => {
+    const dates = [...localDates];
+    for (const row of completionsDb?.data ?? []) if (row.completedAt) dates.push(row.completedAt);
+    for (const event of activePlan?.events ?? []) if (event.completed) dates.push(event.date);
+    return dates;
+  }, [localDates, completionsDb, activePlan]);
+  const { counts, maxCount } = useMemo(() => buildDayCounts(activityDates), [activityDates]);
 
   useEffect(() => {
     const param = new URLSearchParams(window.location.search).get('date');
@@ -343,7 +372,7 @@ export default function CalendarPlansPage() {
   const cells = datesForMonth(month);
   const weeks = Math.ceil(cells.length / 7);
 
-  return <div className="flex h-full flex-col gap-4 p-4 md:p-6">
+  return <div className="flex min-h-full flex-col gap-4 p-4 md:p-6">
     {plans.length > 0 && (
       <div className="flex shrink-0 gap-2 overflow-x-auto border-b pb-2">
         {plans.map((plan, index) => (
@@ -377,6 +406,13 @@ export default function CalendarPlansPage() {
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col rounded-xl border bg-card p-3 md:p-5">
+        <div className="mb-4">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-sm font-medium">Streak</h2>
+            <span className="text-xs text-muted-foreground">Last 7 weeks</span>
+          </div>
+          <ActivityHeatmap dates={activityDates} colors={FIRE_COLORS} />
+        </div>
         <div className="mb-4 flex shrink-0 items-center justify-between">
           <button aria-label="Previous month" onClick={() => setMonth((value) => subMonths(value, 1))} className="rounded-md p-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"><ChevronLeft className="h-4 w-4" /></button>
           <h2 className="text-sm font-medium">{format(month, 'MMMM yyyy')}</h2>
@@ -408,6 +444,7 @@ export default function CalendarPlansPage() {
                 data-agent-label={`Open ${key}`}
                 aria-label={`${format(date, 'EEEE, MMM d')}${dayEvents.length ? `, ${dayEvents.length} scheduled` : ', nothing scheduled'}`}
                 className={cn(cellClass, !inMonth && 'opacity-45', key === selectedDate && 'ring-2 ring-ring')}
+                style={key > todayKey || key === selectedDate ? undefined : fireTint(bucketFor(counts.get(key) ?? 0, maxCount))}
               >
                 <div className="mb-1 flex items-baseline justify-between">
                   <span className={cn('text-xs tabular-nums', key === todayKey ? 'font-semibold text-foreground' : 'font-medium text-muted-foreground')}>{format(date, 'd')}</span>
