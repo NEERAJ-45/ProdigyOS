@@ -11,7 +11,7 @@ import { DARK_CHART_THEME } from './chart-theme';
 const HEATMAP_COLORS = ['#1a1a2e', '#0f3b5e', '#1a6b4a', '#2ecc71', '#27ae60'];
 const BUCKETS = ['0', '1', '2', '3', '4'];
 
-export function ActivityHeatmap({ dates }: { dates: string[] }) {
+export function ActivityHeatmap({ dates, colors = HEATMAP_COLORS }: { dates: string[]; colors?: string[] }) {
   const rows = useMemo(() => {
     const heatmap = buildHeatmap(dates, new Date());
     return heatmap.cells.map((entry) => ({
@@ -52,7 +52,7 @@ export function ActivityHeatmap({ dates }: { dates: string[] }) {
             },
           },
         },
-        color: { domain: BUCKETS, range: HEATMAP_COLORS },
+        color: { domain: BUCKETS, range: colors },
         theme: DARK_CHART_THEME,
         tooltip: {
           use: tooltip,
@@ -60,7 +60,7 @@ export function ActivityHeatmap({ dates }: { dates: string[] }) {
             `${point.datum.count} completion${point.datum.count === 1 ? '' : 's'} on ${point.datum.date}`,
         },
       }),
-    [rows],
+    [rows, colors],
   );
 
   return (
@@ -73,7 +73,7 @@ export function ActivityHeatmap({ dates }: { dates: string[] }) {
       />
       <div className="flex items-center gap-1 justify-end text-[10px] text-zinc-500">
         <span>Less</span>
-        {HEATMAP_COLORS.map((color) => (
+        {colors.map((color) => (
           <div key={color} className="h-[10px] w-[10px] rounded-sm" style={{ backgroundColor: color }} />
         ))}
         <span>More</span>
