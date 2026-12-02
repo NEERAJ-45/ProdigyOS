@@ -1,5 +1,7 @@
+import { router } from 'expo-router';
+import { ChevronRight } from 'lucide-react-native';
 import { useMemo } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { ScreenShell } from '@/components/layout/screen-shell';
 import { FadeInSection } from '@/components/ui/fade-in';
@@ -62,40 +64,55 @@ export default function RoadmapsScreen() {
           const pct = progress[category.slug] ?? 0;
           return (
             <FadeInSection key={category.slug} index={index + 1}>
-              <Card style={styles.card}>
-                <View style={styles.top}>
-                  <AppText variant="heading" style={styles.title}>
-                    {category.title}
-                  </AppText>
-                  <Badge
-                    label={category.difficulty}
-                    tone={DIFFICULTY_TONE[category.difficulty] ?? 'neutral'}
-                  />
-                </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Open ${category.title}`}
+                onPress={() =>
+                  router.push({
+                    pathname: '/roadmaps/[slug]',
+                    params: { slug: category.slug },
+                  })
+                }
+                style={({ pressed }) => pressed && styles.pressed}
+              >
+                <Card style={styles.card}>
+                  <View style={styles.top}>
+                    <AppText variant="heading" style={styles.title}>
+                      {category.title}
+                    </AppText>
+                    <Badge
+                      label={category.difficulty}
+                      tone={DIFFICULTY_TONE[category.difficulty] ?? 'neutral'}
+                    />
+                  </View>
 
-                <AppText variant="caption" color={colors.textSecondary} numberOfLines={3}>
-                  {category.description}
-                </AppText>
-
-                <View style={styles.chips}>
-                  {category.topics.slice(0, 2).map((topic) => (
-                    <Chip key={topic} label={topic} />
-                  ))}
-                  {category.topics.length > 2 ? (
-                    <Chip label={`+${category.topics.length - 2}`} />
-                  ) : null}
-                </View>
-
-                <View style={styles.progressRow}>
-                  <AppText variant="caption" color={colors.textTertiary}>
-                    {category.hours}h total
+                  <AppText variant="caption" color={colors.textSecondary} numberOfLines={3}>
+                    {category.description}
                   </AppText>
-                  <AppText variant="caption" color={colors.textTertiary}>
-                    {pct}%
-                  </AppText>
-                </View>
-                <ProgressBar value={pct} />
-              </Card>
+
+                  <View style={styles.chips}>
+                    {category.topics.slice(0, 2).map((topic) => (
+                      <Chip key={topic} label={topic} />
+                    ))}
+                    {category.topics.length > 2 ? (
+                      <Chip label={`+${category.topics.length - 2}`} />
+                    ) : null}
+                  </View>
+
+                  <View style={styles.progressRow}>
+                    <AppText variant="caption" color={colors.textTertiary}>
+                      {category.hours}h total
+                    </AppText>
+                    <View style={styles.progressRight}>
+                      <AppText variant="caption" color={colors.textTertiary}>
+                        {pct}%
+                      </AppText>
+                      <ChevronRight size={16} color={colors.textTertiary} />
+                    </View>
+                  </View>
+                  <ProgressBar value={pct} />
+                </Card>
+              </Pressable>
             </FadeInSection>
           );
         })
@@ -112,4 +129,6 @@ const styles = StyleSheet.create({
   title: { flex: 1 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   progressRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  progressRight: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  pressed: { opacity: 0.7 },
 });
