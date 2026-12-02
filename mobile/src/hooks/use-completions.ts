@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { apiGet, apiSend } from '@/api/client';
 
-export type CompletionRow = { storagePrefix: string; itemId: string };
+export type CompletionRow = { storagePrefix: string; itemId: string; completedAt?: string };
 
 type CompletionsResponse = { dbConnected: boolean; data?: CompletionRow[] };
 
@@ -39,7 +39,7 @@ export function useToggleCompletion() {
             !(row.storagePrefix === input.storagePrefix && row.itemId === input.itemId),
         );
         return input.completedAt
-          ? [...rest, { storagePrefix: input.storagePrefix, itemId: input.itemId }]
+          ? [...rest, { storagePrefix: input.storagePrefix, itemId: input.itemId, completedAt: input.completedAt }]
           : rest;
       });
       return { previous };
