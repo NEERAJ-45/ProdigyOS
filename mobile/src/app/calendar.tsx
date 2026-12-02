@@ -22,6 +22,9 @@ import {
 } from 'react-native';
 
 import { ScreenShell } from '@/components/layout/screen-shell';
+import { FireHeatmap } from '@/components/calendar/fire-heatmap';
+import { useCompletions } from '@/hooks/use-completions';
+import { buildDayCounts, bucketFor, fireTint } from '@/lib/heatmap';
 import { Button, TextField } from '@/components/ui/controls';
 import { Card } from '@/components/ui/surface';
 import { AppText } from '@/components/ui/text';
@@ -85,6 +88,7 @@ function monthCells(month: Date): Date[] {
 export default function CalendarScreen() {
   const router = useRouter();
   const { data: plans = [], isLoading } = useSchedulePlans();
+  const { data: completions } = useCompletions();
   const updateEvent = useUpdateScheduleEvent();
   const createEvent = useCreateScheduleEvent();
   const editEvent = useEditScheduleEvent();
@@ -101,16 +105,29 @@ export default function CalendarScreen() {
 
   const activePlan = plans.find((plan) => plan.scheduleId === activeId) ?? plans[0];
   const todayKey = formatDate(new Date());
+  const pendingToggle = updateEvent.isPending ? updateEvent.variables : undefined;
 
   const eventsByDate = useMemo(() => {
     const map = new Map<string, ScheduleEvent[]>();
     for (const event of activePlan?.events ?? []) {
       const list = map.get(event.date) ?? [];
-      list.push(event);
+      list.push(pendingToggle?.scheduleId === activePlan?.scheduleId && pendingToggle?.eventId === event.id
+        ? { ...event, completed: pendingToggle.completed }
+        : event);
       map.set(event.date, list);
     }
     return map;
-  }, [activePlan]);
+  }, [activePlan, pendingToggle]);
+
+  const activityDates = useMemo(() => {
+    const dates: string[] = [];
+    for (const row of completions ?? []) if (row.completedAt) dates.push(row.completedAt);
+    for (const events of eventsByDate.values()) {
+      for (const event of events) if (event.completed) dates.push(event.date);
+    }
+    return dates;
+  }, [completions, eventsByDate]);
+  const { counts, maxCount } = useMemo(() => buildDayCounts(activityDates), [activityDates]);
 
   const selectedEvents = eventsByDate.get(selectedDate) ?? [];
   const cells = monthCells(month);
@@ -273,6 +290,7 @@ export default function CalendarScreen() {
       ) : (
         <>
           <Card style={styles.gridCard}>
+            <FireHeatmap dates={activityDates} />
             <View style={styles.monthRow}>
               <Pressable
                 accessibilityLabel="Previous month"
@@ -327,6 +345,7 @@ export default function CalendarScreen() {
                     style={[
                       styles.cell,
                       !inMonth && styles.cellDim,
+                      key <= todayKey && fireTint(bucketFor(counts.get(key) ?? 0, maxCount)),
                       key === selectedDate && styles.cellSelected,
                     ]}
                   >
@@ -402,6 +421,7 @@ export default function CalendarScreen() {
                 <View key={event.id} style={styles.eventRow}>
                   <Pressable
                     onPress={() => toggle(event)}
+                    disabled={updateEvent.isPending}
                     hitSlop={8}
                     accessibilityRole="checkbox"
                     accessibilityState={{ checked: event.completed }}
