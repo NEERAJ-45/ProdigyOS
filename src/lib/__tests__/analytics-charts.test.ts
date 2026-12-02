@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildHeatmap, buildWeeklyActivity } from '@/lib/analytics-charts';
+import { buildDayCounts, bucketFor, buildHeatmap, buildWeeklyActivity } from '@/lib/analytics-charts';
 
 const atNoon = (year: number, month: number, day: number) =>
   new Date(year, month - 1, day, 12).toISOString();
@@ -74,5 +74,31 @@ describe('buildWeeklyActivity', () => {
     const weeks = buildWeeklyActivity(dates, TODAY);
 
     expect(weeks.map((week) => week.value)).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
+  });
+});
+
+describe('buildDayCounts', () => {
+  it('counts all dates and returns the global max', () => {
+    const { counts, maxCount } = buildDayCounts([
+      atNoon(2026, 10, 21),
+      atNoon(2026, 10, 21),
+      atNoon(2026, 9, 1),
+      'not-a-date',
+    ]);
+
+    expect(counts.get('2026-10-21')).toBe(2);
+    expect(counts.get('2026-09-01')).toBe(1);
+    expect(counts.has('not-a-date')).toBe(false);
+    expect(maxCount).toBe(2);
+  });
+});
+
+describe('bucketFor', () => {
+  it('maps counts to relative buckets', () => {
+    expect(bucketFor(0, 10)).toBe('0');
+    expect(bucketFor(1, 10)).toBe('1');
+    expect(bucketFor(3, 10)).toBe('2');
+    expect(bucketFor(6, 10)).toBe('3');
+    expect(bucketFor(10, 10)).toBe('4');
   });
 });
