@@ -12,6 +12,7 @@ import { useCreateSchedulePlan, useDeleteSchedulePlan, useSchedulePlansQuery, us
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
+import { Button as HeroButton, Card, Chip } from '@heroui/react';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { useAllCompletionsQuery } from '@/hooks/use-completions';
@@ -376,10 +377,14 @@ export default function CalendarPlansPage() {
     {plans.length > 0 && (
       <div className="flex shrink-0 gap-2 overflow-x-auto border-b pb-2">
         {plans.map((plan, index) => (
-          <button
+          <HeroButton
             key={plan.scheduleId}
+            size="sm"
+            aria-pressed={plan.scheduleId === activePlan?.scheduleId}
+            aria-label={`Tab ${index + 1}: ${plan.name}`}
             title={plan.name}
-            onClick={() => { setActiveId(plan.scheduleId); setSelectedDate(plan.startDate); setMonth(parseDateKey(plan.startDate)); }}
+            onPress={() => { setActiveId(plan.scheduleId); setSelectedDate(plan.startDate); setMonth(parseDateKey(plan.startDate)); }}
+            variant="light"
             className={cn(
               'shrink-0 rounded-md px-3 py-2 text-sm tabular-nums transition-colors',
               plan.scheduleId === activePlan?.scheduleId
@@ -388,35 +393,35 @@ export default function CalendarPlansPage() {
             )}
           >
             Tab {index + 1}
-          </button>
+          </HeroButton>
         ))}
       </div>
     )}
 
     {!activePlan ? <EmptyState onImport={() => setImportOpen(true)} /> : <>
-      <div className="flex shrink-0 flex-wrap items-end justify-between gap-3">
+      <div className="flex shrink-0 flex-wrap items-center gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">{activePlan.name}</h1>
-        <div className="flex items-center gap-2">
-          <Button size="sm" onClick={openAdd} data-agent-action="event-add" data-agent-label="Add task"><Plus className="h-4 w-4" /> Add task</Button>
-          <Button variant="outline" size="sm" onClick={() => { setImportError(''); setImportOpen(true); }} data-agent-action="calendar-import" data-agent-label="Import schedule"><FileUp className="h-4 w-4" /> Import schedule</Button>
-          <Button variant="outline" size="sm" onClick={() => setDeleteOpen(true)} data-agent-action="calendar-delete-plan" data-agent-label="Delete this schedule" data-agent-danger>
+        <div className="flex flex-wrap items-center gap-2">
+          <HeroButton size="sm" className="bg-primary text-primary-foreground" onPress={openAdd} data-agent-action="event-add" data-agent-label="Add task"><Plus className="h-4 w-4" /> Add task</HeroButton>
+          <HeroButton variant="bordered" size="sm" className="border border-border text-foreground" onPress={() => { setImportError(''); setImportOpen(true); }} data-agent-action="calendar-import" data-agent-label="Import schedule"><FileUp className="h-4 w-4" /> Import schedule</HeroButton>
+          <HeroButton variant="bordered" size="sm" className="border border-border text-foreground" onPress={() => setDeleteOpen(true)} data-agent-action="calendar-delete-plan" data-agent-label="Delete this schedule" data-agent-danger>
             <Trash2 className="h-4 w-4" /> Delete
-          </Button>
+          </HeroButton>
         </div>
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col rounded-xl border bg-card p-3 md:p-5">
-        <div className="mb-4">
+        <Card as="section" aria-label="Streak" shadow="none" className="mb-4 shrink-0 overflow-visible border bg-card p-3 text-card-foreground">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-sm font-medium">Streak</h2>
-            <span className="text-xs text-muted-foreground">Last 7 weeks</span>
+            <Chip size="sm" className="bg-secondary text-muted-foreground">Last 7 weeks</Chip>
           </div>
           <ActivityHeatmap dates={activityDates} colors={FIRE_COLORS} />
-        </div>
+        </Card>
         <div className="mb-4 flex shrink-0 items-center justify-between">
-          <button aria-label="Previous month" onClick={() => setMonth((value) => subMonths(value, 1))} className="rounded-md p-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"><ChevronLeft className="h-4 w-4" /></button>
+          <HeroButton isIconOnly size="sm" variant="light" aria-label="Previous month" onPress={() => setMonth((value) => subMonths(value, 1))} className="text-muted-foreground"><ChevronLeft className="h-4 w-4" /></HeroButton>
           <h2 className="text-sm font-medium">{format(month, 'MMMM yyyy')}</h2>
-          <button aria-label="Next month" onClick={() => setMonth((value) => addMonths(value, 1))} className="rounded-md p-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"><ChevronRight className="h-4 w-4" /></button>
+          <HeroButton isIconOnly size="sm" variant="light" aria-label="Next month" onPress={() => setMonth((value) => addMonths(value, 1))} className="text-muted-foreground"><ChevronRight className="h-4 w-4" /></HeroButton>
         </div>
         <div className="mb-2 grid shrink-0 grid-cols-7 text-center text-xs text-muted-foreground">
           {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => <span key={day}>{day}</span>)}

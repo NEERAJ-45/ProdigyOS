@@ -1,11 +1,16 @@
 import type { Config } from 'tailwindcss';
+import { heroui } from '@heroui/react';
+import defaultTheme from 'tailwindcss/defaultTheme';
 
 const config: Config = {
   content: [
     './src/**/*.{ts,tsx}',
+    './node_modules/@heroui/theme/dist/**/*.{js,ts,jsx,tsx}',
   ],
   theme: {
     extend: {
+      // HeroUI extends the default duration for all transition utilities.
+      transitionDuration: defaultTheme.transitionDuration,
       colors: {
         zinc: {
           50: '#f7f7f7',
@@ -148,7 +153,7 @@ const config: Config = {
       },
     },
   },
-  plugins: [],
+  plugins: [heroui()],
 };
 
 export default config;

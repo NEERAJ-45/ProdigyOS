@@ -3,7 +3,6 @@ import { ArrowUpRight, ChevronRight, Search } from 'lucide-react-native';
 import { Pressable, ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { API_BASE } from '@/api/client';
-import type { FocusItem } from '@/api/types';
 import { StreakHero } from '@/components/command-center/streak-hero';
 import { ScreenShell } from '@/components/layout/screen-shell';
 import { FadeInSection } from '@/components/ui/fade-in';
@@ -13,6 +12,8 @@ import { StatTile } from '@/components/ui/stat-tile';
 import { Badge, Card, IconButton, ProgressBar } from '@/components/ui/surface';
 import { AppText } from '@/components/ui/text';
 import { useCommandCenter } from '@/hooks/use-command-center';
+import { useSchedulePlans } from '@/hooks/use-schedule-plans';
+import { formatDate } from '@/lib/revision-scheduler';
 import { relativeTime, todayLabel } from '@/lib/time';
 import { colors, radius, space, type ToneName } from '@/theme/tokens';
 
@@ -24,13 +25,10 @@ function badgeTone(label: string): ToneName {
   return 'neutral';
 }
 
-function focusTone(index: number): string {
-  return [colors.accentText, colors.warningText, colors.infoText][index % 3];
-}
-
 export default function CommandCenterScreen() {
   const router = useRouter();
   const { data, isLoading } = useCommandCenter();
+  const calendar = useSchedulePlans();
 
   if (isLoading || !data) {
     return (
@@ -40,7 +38,11 @@ export default function CommandCenterScreen() {
     );
   }
 
-  const { metrics, stats, focusItems, projects, activities, activitySeries } = data.data;
+  const { metrics, stats, projects, activities, activitySeries } = data.data;
+  const today = formatDate(new Date());
+  const tasks = (calendar.data ?? []).flatMap((plan) => plan.events
+    .filter((event) => event.date === today)
+    .map((event) => ({ plan, event })));
 
   return (
     <ScreenShell>
@@ -93,20 +95,16 @@ export default function CommandCenterScreen() {
 
       <FadeInSection index={3}>
         <View style={styles.section}>
-          <SectionHeader title="Focus today" action="See all" />
+          <SectionHeader title="Focus today" action="See all" onAction={() => router.push('/calendar')} />
           <Card style={styles.listCard}>
-            {focusItems.map((item: FocusItem, index) => (
+            {calendar.isPending ? <ActivityIndicator color={colors.accentText} /> :
+              calendar.isError ? <AppText>Couldn’t load calendar tasks.</AppText> :
+              tasks.length === 0 ? <AppText>Nothing scheduled today.</AppText> : tasks.map(({ plan, event }) => (
               <ListRow
-                key={item.label}
-                leading={<View style={[styles.dot, { backgroundColor: focusTone(index) }]} />}
-                title={item.label}
-                meta={item.value}
-                trailing={
-                  <View style={styles.trailing}>
-                    <Badge label={item.badge} tone={badgeTone(item.badge)} />
-                    <ChevronRight size={16} color={colors.textTertiary} strokeWidth={1.75} />
-                  </View>
-                }
+                key={`${plan.scheduleId}:${event.id}`}
+                title={event.title}
+                meta={[plan.name, event.startTime].filter(Boolean).join(' · ')}
+                trailing={<Badge label={event.completed ? 'Done' : 'Scheduled'} tone={event.completed ? 'success' : 'neutral'} />}
               />
             ))}
           </Card>
@@ -142,8 +140,8 @@ export default function CommandCenterScreen() {
         <View style={styles.section}>
           <SectionHeader title="Recent activity" />
           <Card style={styles.listCard}>
-            {activities.slice(0, 4).map((activity) => (
-              <View key={activity.text} style={styles.activity}>
+            {activities.slice(0, 4).map((activity, index) => (
+              <View key={`${activity.createdAt}:${index}`} style={styles.activity}>
                 <View style={styles.activityDot} />
                 <AppText variant="body" style={styles.activityText} numberOfLines={2}>
                   {activity.text}

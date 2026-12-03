@@ -1,4 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { withPendingToggles, type ScheduleToggle } from '@/lib/schedule-toggles';
 
 import { apiGet, apiSend } from '@/api/client';
 
@@ -26,21 +28,32 @@ export type SchedulePlan = {
 };
 
 export function useSchedulePlans() {
-  return useQuery<SchedulePlan[]>({
+  const query = useQuery<SchedulePlan[]>({
     queryKey: ['schedule-plans'],
     queryFn: async () =>
       (await apiGet<{ plans: SchedulePlan[] }>('/api/schedule-plans')).plans ?? [],
     staleTime: 60_000,
     retry: 0,
   });
+  const pending = useMutationState({ filters: { mutationKey: ['schedule-toggle'], status: 'pending' },
+    select: mutation => mutation.state.variables as ScheduleToggle });
+  const data = useMemo(() => query.data && withPendingToggles(query.data, pending), [query.data, pending]);
+  return { ...query, data };
 }
 
 export function useUpdateScheduleEvent() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (payload: { scheduleId: string; eventId: string; completed: boolean }) =>
+    mutationKey: ['schedule-toggle'],
+    scope: { id: 'schedule-toggle' },
+    mutationFn: (payload: ScheduleToggle) =>
       apiSend<{ plan: SchedulePlan }>('/api/schedule-plans', 'PATCH', payload),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['schedule-plans'] }),
+    onSuccess: ({ plan }) => queryClient.setQueryData<SchedulePlan[]>(['schedule-plans'], plans =>
+      plans?.map(item => item.scheduleId === plan.scheduleId ? plan : item)),
+    onSettled: () => {
+      if (queryClient.isMutating({ mutationKey: ['schedule-toggle'] }) === 1)
+        return queryClient.invalidateQueries({ queryKey: ['schedule-plans'] });
+    },
   });
 }
 

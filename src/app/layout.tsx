@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { SessionProvider } from 'next-auth/react';
 import { ProfileProvider } from '@/components/providers/ProfileProvider';
 import { QueryProvider } from '@/components/providers/QueryProvider';
+import { HeroUIProvider } from '@/components/providers/HeroUIProvider';
 import { Toaster } from '@/components/ui/toast';
 import { GeistSans, GeistMono } from 'geist/font';
 import { Caveat, Kalam, Fraunces, IBM_Plex_Mono } from 'next/font/google';
@@ -24,10 +25,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="antialiased">
         <SessionProvider>
           <QueryProvider>
-            <ProfileProvider>
-              {children}
-              <Toaster />
-            </ProfileProvider>
+            <HeroUIProvider>
+              <ProfileProvider>
+                {children}
+                <Toaster />
+              </ProfileProvider>
+            </HeroUIProvider>
           </QueryProvider>
         </SessionProvider>
       </body>

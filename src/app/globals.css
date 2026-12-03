@@ -38,8 +38,9 @@
     @apply outline-2 outline-offset-2 outline-ring/50;
   }
 
-  html {
-    @apply bg-background scroll-smooth;
+  /* Keep app tokens ahead of HeroUI's :root base colors. */
+  html:root {
+    @apply bg-background text-foreground scroll-smooth;
   }
 
   body {
@@ -124,4 +125,3 @@ em-emoji-picker {
 .player-marquee {
   animation: player-marquee 9s linear infinite;
 }
-

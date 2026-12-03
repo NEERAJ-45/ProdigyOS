@@ -1,7 +1,13 @@
 import { useRouter } from 'expo-router';
+import { Image } from 'expo-image';
+import fireImage from '../../assets/images/liveemoji-fire.webp';
+import { useReducedMotion } from 'react-native-reanimated';
+import { Button } from 'heroui-native/button';
+import { Card } from 'heroui-native/card';
+import { Checkbox } from 'heroui-native/checkbox';
+import { Input } from 'heroui-native/input';
 import {
   ArrowLeft,
-  Check,
   ChevronLeft,
   ChevronRight,
   Pencil,
@@ -18,15 +24,14 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  type TextInputProps,
+  type ViewStyle,
   View,
 } from 'react-native';
 
 import { ScreenShell } from '@/components/layout/screen-shell';
-import { FireHeatmap } from '@/components/calendar/fire-heatmap';
 import { useCompletions } from '@/hooks/use-completions';
-import { buildDayCounts, bucketFor, fireTint } from '@/lib/heatmap';
-import { Button, TextField } from '@/components/ui/controls';
-import { Card } from '@/components/ui/surface';
+import { buildDayCounts, bucketFor } from '@/lib/heatmap';
 import { AppText } from '@/components/ui/text';
 import {
   useCreateScheduleEvent,
@@ -85,8 +90,18 @@ function monthCells(month: Date): Date[] {
   });
 }
 
+function TextField({ label, containerStyle, ...props }: TextInputProps & { label: string; containerStyle?: ViewStyle }) {
+  return (
+    <View className="gap-1.5" style={containerStyle}>
+      <AppText variant="label" color={colors.textSecondary}>{label}</AppText>
+      <Input accessibilityLabel={label} {...props} />
+    </View>
+  );
+}
+
 export default function CalendarScreen() {
   const router = useRouter();
+  const reduceMotion = useReducedMotion();
   const { data: plans = [], isLoading } = useSchedulePlans();
   const { data: completions } = useCompletions();
   const updateEvent = useUpdateScheduleEvent();
@@ -96,6 +111,7 @@ export default function CalendarScreen() {
 
   const [activeId, setActiveId] = useState<string | undefined>(undefined);
   const [month, setMonth] = useState(() => new Date());
+  const [cellWidth, setCellWidth] = useState(48);
   const [selectedDate, setSelectedDate] = useState(() => formatDate(new Date()));
   const [dayOpen, setDayOpen] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
@@ -105,19 +121,16 @@ export default function CalendarScreen() {
 
   const activePlan = plans.find((plan) => plan.scheduleId === activeId) ?? plans[0];
   const todayKey = formatDate(new Date());
-  const pendingToggle = updateEvent.isPending ? updateEvent.variables : undefined;
 
   const eventsByDate = useMemo(() => {
     const map = new Map<string, ScheduleEvent[]>();
     for (const event of activePlan?.events ?? []) {
       const list = map.get(event.date) ?? [];
-      list.push(pendingToggle?.scheduleId === activePlan?.scheduleId && pendingToggle?.eventId === event.id
-        ? { ...event, completed: pendingToggle.completed }
-        : event);
+      list.push(event);
       map.set(event.date, list);
     }
     return map;
-  }, [activePlan, pendingToggle]);
+  }, [activePlan]);
 
   const activityDates = useMemo(() => {
     const dates: string[] = [];
@@ -132,12 +145,12 @@ export default function CalendarScreen() {
   const selectedEvents = eventsByDate.get(selectedDate) ?? [];
   const cells = monthCells(month);
 
-  const toggle = (event: ScheduleEvent) => {
+  const toggle = (event: ScheduleEvent, completed: boolean) => {
     if (!activePlan) return;
     updateEvent.mutate({
       scheduleId: activePlan.scheduleId,
       eventId: event.id,
-      completed: !event.completed,
+      completed,
     });
   };
 
@@ -240,14 +253,20 @@ export default function CalendarScreen() {
         >
           <ArrowLeft size={16} color={colors.text} />
         </Pressable>
-        <AppText variant="title" accessibilityRole="header">
-          {activePlan?.name ?? 'Calendar'}
+        <AppText variant="display" accessibilityRole="header" style={styles.flex}>
+          {monthLabel(month)}
         </AppText>
+        {([-1, 1] as const).map(step => (
+          <Pressable key={step} accessibilityRole="button" accessibilityLabel={step < 0 ? 'Previous month' : 'Next month'}
+            style={styles.monthControl} onPress={() => setMonth(value => new Date(value.getFullYear(), value.getMonth() + step, 1))}>
+            {step < 0 ? <ChevronLeft size={18} color={colors.text} /> : <ChevronRight size={18} color={colors.text} />}
+          </Pressable>
+        ))}
       </View>
 
       {plans.length > 1 ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
-          {plans.map((plan, index) => (
+          {plans.map((plan) => (
             <Pressable
               key={plan.scheduleId}
               onPress={() => {
@@ -270,12 +289,12 @@ export default function CalendarScreen() {
                     : colors.textSecondary
                 }
               >
-                Tab {index + 1}
+                {plan.name}
               </AppText>
             </Pressable>
           ))}
         </ScrollView>
-      ) : null}
+      ) : activePlan ? <AppText variant="label" color={colors.textSecondary}>{activePlan.name}</AppText> : null}
 
       {isLoading ? (
         <View style={styles.loading}>
@@ -289,35 +308,14 @@ export default function CalendarScreen() {
         </Card>
       ) : (
         <>
-          <Card style={styles.gridCard}>
-            <FireHeatmap dates={activityDates} />
-            <View style={styles.monthRow}>
-              <Pressable
-                accessibilityLabel="Previous month"
-                hitSlop={8}
-                onPress={() =>
-                  setMonth((value) => new Date(value.getFullYear(), value.getMonth() - 1, 1))
-                }
-              >
-                <ChevronLeft size={16} color={colors.textSecondary} />
-              </Pressable>
-              <AppText variant="label">{monthLabel(month)}</AppText>
-              <Pressable
-                accessibilityLabel="Next month"
-                hitSlop={8}
-                onPress={() =>
-                  setMonth((value) => new Date(value.getFullYear(), value.getMonth() + 1, 1))
-                }
-              >
-                <ChevronRight size={16} color={colors.textSecondary} />
-              </Pressable>
-            </View>
 
+            <ScrollView horizontal onLayout={({ nativeEvent }) => setCellWidth(Math.max(48, Math.floor(nativeEvent.layout.width / 7)))}>
+              <View style={{ width: cellWidth * 7 }}>
             <View style={styles.weekRow}>
               {WEEKDAYS.map((day) => (
                 <AppText
                   key={day}
-                  variant="overline"
+                  variant="label"
                   color={colors.textTertiary}
                   style={styles.weekday}
                 >
@@ -330,70 +328,44 @@ export default function CalendarScreen() {
               {cells.map((date) => {
                 const key = formatDate(date);
                 const dayEvents = eventsByDate.get(key) ?? [];
-                const done = dayEvents.filter((event) => event.completed).length;
+                const count = key <= todayKey ? counts.get(key) ?? 0 : 0;
+                const heat = Number(bucketFor(count, maxCount));
                 const inMonth = date.getMonth() === month.getMonth();
                 return (
-                  <Pressable
+                  <Button variant="ghost"
                     key={key}
                     onPress={() => {
                       setSelectedDate(key);
                       setDayOpen(true);
                     }}
-                    accessibilityLabel={`${longDate(key)}${
+                    accessibilityState={{ selected: key === selectedDate }}
+                    accessibilityLabel={`${longDate(key)}, ${count} completions${
                       dayEvents.length ? `, ${dayEvents.length} scheduled` : ', nothing scheduled'
                     }`}
                     style={[
                       styles.cell,
                       !inMonth && styles.cellDim,
-                      key <= todayKey && fireTint(bucketFor(counts.get(key) ?? 0, maxCount)),
+                      { width: cellWidth },
                       key === selectedDate && styles.cellSelected,
                     ]}
                   >
-                    <View style={styles.cellTop}>
                       <AppText
-                        variant="caption"
-                        color={key === todayKey ? colors.text : colors.textTertiary}
+                        variant="bodyStrong"
+                        tabular
+                        style={key === todayKey ? styles.todayNumber : undefined}
+                        color={key === todayKey ? colors.accentText : colors.text}
                       >
                         {date.getDate()}
                       </AppText>
-                      {dayEvents.length > 0 ? (
-                        <AppText variant="overline" color={colors.textTertiary}>
-                          {done}/{dayEvents.length}
-                        </AppText>
-                      ) : null}
-                    </View>
-                    {dayEvents.slice(0, 2).map((event) => (
-                      <View
-                        key={event.id}
-                        style={[styles.chip, event.completed && styles.chipDone]}
-                      >
-                        <AppText
-                          variant="overline"
-                          color={event.completed ? colors.textTertiary : colors.text}
-                          numberOfLines={1}
-                          style={styles.chipText}
-                        >
-                          {event.startTime ? `${event.startTime} ` : ''}
-                          {event.title}
-                        </AppText>
+                      <View style={styles.flameSlot}>
+                        {heat > 0 && <Image source={fireImage} alt="" autoplay={!reduceMotion} transition={reduceMotion ? 0 : 150} accessible={false} style={{ width: 12 + heat * 3, height: 12 + heat * 3, opacity: 0.4 + heat * 0.15 }} />}
                       </View>
-                    ))}
-                    {dayEvents.length > 2 ? (
-                      <AppText variant="overline" color={colors.textTertiary}>
-                        +{dayEvents.length - 2} more
-                      </AppText>
-                    ) : null}
-                  </Pressable>
+                  </Button>
                 );
               })}
             </View>
-          </Card>
-
-          <Button
-            label="Add task"
-            onPress={() => openAdd(selectedDate)}
-            icon={<Plus size={16} color={colors.onAccent} />}
-          />
+              </View>
+            </ScrollView>
         </>
       )}
 
@@ -419,18 +391,16 @@ export default function CalendarScreen() {
             <ScrollView style={styles.dayList} contentContainerStyle={styles.dayListContent}>
               {selectedEvents.map((event) => (
                 <View key={event.id} style={styles.eventRow}>
-                  <Pressable
-                    onPress={() => toggle(event)}
-                    disabled={updateEvent.isPending}
+                  <Checkbox
+                    isSelected={event.completed}
+                    onSelectedChange={completed => toggle(event, completed)}
                     hitSlop={8}
-                    accessibilityRole="checkbox"
-                    accessibilityState={{ checked: event.completed }}
-                    accessibilityLabel={`Mark ${event.title} complete`}
-                    style={[styles.eventBox, event.completed && styles.eventBoxChecked]}
-                  >
-                    {event.completed ? <Check size={12} color={colors.onAccent} /> : null}
-                  </Pressable>
+                    accessibilityLabel={event.title}
+                  />
                   <View style={styles.flex}>
+                    {updateEvent.isError && updateEvent.variables?.eventId === event.id && updateEvent.variables.scheduleId === activePlan?.scheduleId && (
+                      <AppText variant="caption" color={colors.dangerText} accessibilityLiveRegion="polite">Couldn’t save. Tap the checkbox to retry.</AppText>
+                    )}
                     <AppText
                       variant="bodyStrong"
                       color={event.completed ? colors.textTertiary : colors.text}
@@ -456,12 +426,10 @@ export default function CalendarScreen() {
               ))}
             </ScrollView>
 
-            <Button
-              label="Add task"
-              variant="secondary"
-              onPress={() => openAdd(selectedDate)}
-              icon={<Plus size={16} color={colors.text} />}
-            />
+            <Button variant="secondary" onPress={() => openAdd(selectedDate)}>
+              <Plus size={16} color={colors.text} />
+              <Button.Label>Add task</Button.Label>
+            </Button>
           </Card>
         </View>
       </Modal>
@@ -526,8 +494,8 @@ export default function CalendarScreen() {
             ) : null}
 
             <View style={styles.dialogFooter}>
-              <Button variant="secondary" label="Cancel" onPress={() => setFormOpen(false)} />
-              <Button label="Save" onPress={save} />
+              <Button variant="secondary" onPress={() => setFormOpen(false)}>Cancel</Button>
+              <Button onPress={save}>Save</Button>
             </View>
           </Card>
         </KeyboardAvoidingView>
@@ -555,43 +523,25 @@ const styles = StyleSheet.create({
   loading: { paddingVertical: space.xxxl, alignItems: 'center' },
   emptyText: { textAlign: 'center' },
 
-  gridCard: { gap: space.sm, padding: space.md },
-  monthRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: space.sm,
-    paddingBottom: space.xs,
-  },
+  monthControl: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  todayNumber: { textDecorationLine: 'underline' },
   weekRow: { flexDirection: 'row' },
   weekday: { width: `${100 / 7}%`, textAlign: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   cell: {
-    width: `${100 / 7}%`,
-    minHeight: 62,
-    padding: 3,
+    minWidth: 48,
+    minHeight: 64,
+    paddingHorizontal: 0,
+    paddingVertical: 4,
+    flexDirection: 'column',
+    gap: 0,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: 'transparent',
     borderRadius: 6,
   },
   cellDim: { opacity: 0.45 },
-  cellSelected: { borderColor: colors.accent, borderWidth: 2 },
-  cellTop: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-  },
-  chip: {
-    marginTop: 2,
-    paddingHorizontal: 2,
-    paddingVertical: 1,
-    borderRadius: 3,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.raised,
-  },
-  chipDone: { backgroundColor: colors.sunken, borderColor: colors.border },
-  chipText: { fontSize: 8, lineHeight: 10, letterSpacing: 0 },
+  cellSelected: { borderColor: colors.borderControl },
+  flameSlot: { minHeight: 30, justifyContent: 'center' },
 
   overlay: {
     flex: 1,
@@ -606,16 +556,6 @@ const styles = StyleSheet.create({
   dayList: { flexGrow: 0 },
   dayListContent: { gap: space.sm },
   eventRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm },
-  eventBox: {
-    width: 18,
-    height: 18,
-    borderRadius: 4,
-    borderWidth: 1.5,
-    borderColor: colors.borderStrong,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  eventBoxChecked: { backgroundColor: colors.accent, borderColor: colors.accent },
   strike: { textDecorationLine: 'line-through' },
   formRow: { flexDirection: 'row', gap: space.md },
 });
