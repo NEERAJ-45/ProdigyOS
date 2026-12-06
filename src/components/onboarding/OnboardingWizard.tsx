@@ -32,9 +32,10 @@ type OnboardingData = {
 
 interface OnboardingWizardProps {
   onComplete: () => void;
+  onSkip: () => void;
 }
 
-export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
+export function OnboardingWizard({ onComplete, onSkip }: OnboardingWizardProps) {
   const { userEmail } = useProfile();
   const saveOnboarding = useSaveOnboarding();
 
@@ -152,6 +153,10 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
               <h2 className="text-sm font-semibold text-zinc-200">Set Up Your Learning Plan</h2>
               <p className="text-[11px] text-zinc-500">Step {step} of {TOTAL_STEPS}</p>
             </div>
+            <button type="button" onClick={onSkip} disabled={saving}
+              className="ml-auto min-h-11 shrink-0 rounded-lg px-3 text-xs font-medium text-zinc-300 hover:bg-zinc-900 hover:text-white focus-visible:outline-indigo-400 disabled:opacity-50">
+              Skip setup
+            </button>
           </div>
 
           <AnimatePresence mode="wait">
