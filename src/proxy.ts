@@ -12,7 +12,7 @@ export const proxy = auth((req) => {
     pathname.startsWith('/reset');
 
   // Redirect unauthenticated users to /login
-  if (!isAuthenticated && !isAuthRoute) {
+  if (!isAuthenticated && !isAuthRoute && pathname !== '/loader') {
     const loginUrl = new URL('/login', req.url);
     loginUrl.searchParams.set('callbackUrl', pathname);
     return NextResponse.redirect(loginUrl);

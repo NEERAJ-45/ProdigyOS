@@ -1,32 +1,161 @@
 'use client';
 
-const crest = 'M12 85 C72 85 86 122 143 101 S222 23 274 34 S342 112 408 78';
+import { useEffect } from 'react';
+import { Zap } from 'lucide-react';
+import {
+  motion,
+  useMotionTemplate,
+  useMotionValue,
+  useReducedMotion,
+  useSpring,
+  useTransform,
+} from 'motion/react';
 
-export function BoltLoader() {
+const BOLT_PATH =
+  'M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z';
+
+interface BoltLoaderProps {
+  label?: string;
+  stage?: string;
+  progress?: number;
+}
+
+export function BoltLoader({
+  label = 'Opening your workspace…',
+  stage = 'Initializing',
+  progress,
+}: BoltLoaderProps) {
+  const isDeterminate = typeof progress === 'number' && Number.isFinite(progress);
+  const clamped = isDeterminate ? Math.min(100, Math.max(0, progress)) : 0;
+  const reduceMotion = useReducedMotion();
+
+  const rawProgress = useMotionValue(clamped);
+  const spring = useSpring(rawProgress, { stiffness: 90, damping: 22, mass: 0.6 });
+  const inset = useTransform(spring, (value) => 100 - value);
+  const clipPath = useMotionTemplate`inset(${inset}% 0% 0% 0%)`;
+  const percentText = useTransform(spring, (value) => `${String(Math.round(value)).padStart(2, '0')}%`);
+
+  useEffect(() => {
+    rawProgress.set(clamped);
+  }, [clamped, rawProgress]);
+
   return (
-    <div className="fixed inset-0 z-[100] grid place-items-center overflow-auto bg-[#091a27] px-7 py-6 text-[#f1ede1]">
-      <div className="w-full max-w-md text-center">
-        <div aria-hidden="true">
-          <div className="flex items-center justify-between border-t border-[#46616e] pt-3 font-mono text-[10px] uppercase tracking-[.15em] text-[#a3b8bd]">
-            <span>Tidal atlas</span><span>Plate 01</span>
-          </div>
-          <p className="mt-7 font-serif text-[clamp(3rem,10vw,5rem)] leading-none tracking-[-.055em]">Samundar</p>
-          <svg viewBox="0 0 420 148" fill="none" className="mt-2 w-full">
-            <path d="M12 40H408 M12 80H408 M12 120H408 M111 20V126 M210 20V126 M309 20V126" stroke="#29414d" strokeDasharray="2 5" />
-            <path d="M12 99 C72 99 95 126 148 108 S228 47 278 54 S350 116 408 87" stroke="#527580" />
-            <path d="M12 109 C85 108 96 130 155 114 S236 68 282 74 S352 118 408 96" stroke="#3b5967" />
-            <path d={crest} stroke="#a4c7c7" strokeWidth="1.6" />
-            <g stroke="#718b96">{Array.from({ length: 41 }, (_, i) => <path key={i} d={`M${12 + i * 9.9} 139v-${i % 5 ? 3 : 7}`} />)}</g>
-            <g className="motion-safe:hidden" fill="#ffc776"><circle cx="274" cy="34" r="4" /></g>
-            <g className="hidden motion-safe:block">
-              <animateMotion path={crest} dur="4s" repeatCount="indefinite" />
-              <circle r="8" stroke="#ffc776" strokeOpacity=".5" /><circle r="3.5" fill="#ffc776" />
-              <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.08;.92;1" dur="4s" repeatCount="indefinite" />
-            </g>
-          </svg>
+    <motion.div
+      role="status"
+      aria-live="polite"
+      initial={reduceMotion ? false : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.3 }}
+      className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#0a0a0a] px-6"
+    >
+      <div className="relative flex flex-col items-center">
+        <motion.div
+          aria-hidden
+          animate={
+            reduceMotion
+              ? undefined
+              : { opacity: [0.45, 0.8, 0.45], scale: [0.95, 1.06, 0.95] }
+          }
+          transition={{ duration: 4.5, repeat: Infinity, ease: 'easeInOut' }}
+          className="absolute -inset-16 rounded-full bg-[radial-gradient(circle,rgba(192,199,207,0.18),transparent_70%)] blur-2xl md:-inset-20"
+        />
+
+        <div
+          role={isDeterminate ? 'progressbar' : undefined}
+          aria-valuemin={isDeterminate ? 0 : undefined}
+          aria-valuemax={isDeterminate ? 100 : undefined}
+          aria-valuenow={isDeterminate ? Math.round(clamped) : undefined}
+          aria-label={isDeterminate ? label : undefined}
+          className="relative h-28 w-28 md:h-36 md:w-36"
+        >
+          <Zap
+            aria-hidden
+            className="absolute inset-0 h-full w-full"
+            stroke="#1a1a1a"
+            strokeWidth={0.85}
+            fill="#141414"
+          />
+
+          <motion.div
+            aria-hidden
+            className="absolute inset-0"
+            style={isDeterminate && !reduceMotion ? { clipPath } : undefined}
+            animate={
+              isDeterminate
+                ? undefined
+                : reduceMotion
+                  ? { clipPath: 'inset(0% 0% 0% 0%)' }
+                  : {
+                      clipPath: [
+                        'inset(100% 0% 0% 0%)',
+                        'inset(0% 0% 0% 0%)',
+                        'inset(0% 0% 0% 0%)',
+                        'inset(100% 0% 0% 0%)',
+                      ],
+                    }
+            }
+            transition={
+              isDeterminate
+                ? undefined
+                : { duration: 2.2, times: [0, 0.6, 0.8, 1], repeat: Infinity, ease: 'easeInOut' }
+            }
+          >
+            <Zap
+              className="h-full w-full drop-shadow-[0_0_12px_rgba(192,199,207,0.45)]"
+              stroke="#d3d7dd"
+              strokeWidth={0.85}
+              fill="#c0c7cf"
+            />
+          </motion.div>
+
+          {!isDeterminate && !reduceMotion && (
+            <svg
+              aria-hidden
+              viewBox="0 0 24 24"
+              fill="none"
+              className="absolute inset-0 h-full w-full"
+            >
+              <motion.path
+                d={BOLT_PATH}
+                stroke="#eef1f5"
+                strokeWidth={0.5}
+                strokeLinecap="round"
+                initial={{ pathLength: 0.18, pathOffset: 0 }}
+                animate={{ pathOffset: [0, 1] }}
+                transition={{ duration: 1.4, repeat: Infinity, repeatDelay: 0.8, ease: 'linear' }}
+              />
+            </svg>
+          )}
         </div>
-        <p role="status" className="mt-5 text-sm text-[#c4d1d4]">Opening your workspace…</p>
+
+        <motion.p
+          aria-hidden
+          animate={reduceMotion ? undefined : { backgroundPosition: ['120% 0%', '-120% 0%'] }}
+          transition={{ duration: 3.4, repeat: Infinity, ease: 'linear' }}
+          className="relative mt-8 text-center text-xs font-semibold tracking-wide"
+          style={{
+            backgroundImage: 'linear-gradient(90deg, #6c6c6c 20%, #d6d6d6 50%, #6c6c6c 80%)',
+            backgroundSize: '220% 100%',
+            WebkitBackgroundClip: 'text',
+            backgroundClip: 'text',
+            color: reduceMotion ? '#8a8a8a' : 'transparent',
+          }}
+        >
+          Be Ready to Thrive
+        </motion.p>
+
+        <div
+          aria-hidden
+          className="relative mt-5 flex flex-col items-center gap-1 text-center font-mono text-[10px] uppercase tracking-[0.28em] text-zinc-600"
+        >
+          <span>{stage}</span>
+          {isDeterminate && (
+            <motion.span className="tabular-nums text-[#c0c7cf]">{percentText}</motion.span>
+          )}
+        </div>
       </div>
-    </div>
+
+      <span className="sr-only">{`${label}: ${stage}`}</span>
+    </motion.div>
   );
 }
