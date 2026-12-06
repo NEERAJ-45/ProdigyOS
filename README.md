@@ -1,4 +1,4 @@
-# Samundar — an operating system for becoming a better engineer
+# ProdigyOS — an operating system for becoming a better engineer
 
 **Samundar** (Hindi for *ocean*) is a personal engineering OS. It keeps everything
 between “I want to get better” and “I got the offer” in one place — the plan, the
