@@ -4,6 +4,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { format } from 'date-fns';
 import { ArrowUpRight } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { useSchedulePlansQuery, useUpdateScheduleEvent } from '@/hooks/use-schedule-plans';
 import { parseDateKey } from '@/lib/schedule-plans/date-mapping';
 import { cn } from '@/lib/utils';
@@ -52,14 +53,20 @@ export default function WeeklyPage() {
             <p className="mb-2 text-sm font-medium text-muted-foreground">Weekly plans</p>
             <h1 className="font-serif text-3xl leading-tight tracking-tight sm:text-5xl">{range}</h1>
           </div>
-          {byDate.size > 0 && <Link href="/plan/calendar" className="inline-flex min-h-11 items-center gap-2 text-sm underline underline-offset-4">Edit in calendar <ArrowUpRight aria-hidden="true" size={16} /></Link>}
+          {byDate.size > 0 && (
+            <Button asChild variant="link" className="min-h-11 gap-2 px-0">
+              <Link href="/plan/calendar">Edit in calendar <ArrowUpRight aria-hidden="true" size={16} /></Link>
+            </Button>
+          )}
         </header>
         {isLoading ? <p role="status" className="py-8 text-muted-foreground">Loading weekly plans…</p>
-          : isError && !data ? <p role="alert" className="py-8">Couldn’t load weekly plans. <button onClick={() => refetch()} className="underline underline-offset-4">Try again</button></p>
+          : isError && !data ? <p role="alert" className="py-8">Couldn’t load weekly plans. <Button variant="link" className="px-1" onClick={() => refetch()}>Try again</Button></p>
           : byDate.size === 0 ? (
             <section className="border-b py-12 sm:py-16">
               <h2 className="mb-3 font-serif text-2xl">No sessions planned this week</h2>
-              <Link href="/plan/calendar" className="inline-flex min-h-11 items-center gap-2 text-sm underline underline-offset-4">Add a session in Calendar <ArrowUpRight aria-hidden="true" size={16} /></Link>
+              <Button asChild variant="link" className="min-h-11 gap-2 px-0">
+                <Link href="/plan/calendar">Add a session in Calendar <ArrowUpRight aria-hidden="true" size={16} /></Link>
+              </Button>
             </section>
           ) : dates.map(date => {
             const events = byDate.get(date) ?? [];
@@ -70,12 +77,11 @@ export default function WeeklyPage() {
                 <h2 id={`day-${date}`} className="relative border-e py-4 pe-2 sm:pe-4">
                   <time dateTime={date} aria-current={today ? 'date' : undefined} className="flex flex-wrap items-baseline gap-x-2">
                     <span className="font-serif text-xl tabular-nums sm:text-2xl">{format(day, 'dd')}</span>
-                    <span className="text-sm text-muted-foreground">{format(day, 'EEE')}</span>
                   </time>
                   {today && <span className="flex items-center gap-2 text-xs font-medium text-primary"><span aria-hidden="true" className="h-0.5 w-4 bg-current" />Today</span>}
                 </h2>
                 {events.length ? <ul className="min-w-0 divide-y ps-3 sm:ps-6">
-                  {events.map(({ scheduleId, planName, event }) => (
+                  {events.map(({ scheduleId, event }) => (
                     <li key={`${scheduleId}:${event.id}`}>
                       <label className="flex min-h-11 cursor-pointer items-baseline gap-3 py-4">
                         <input type="checkbox" checked={!!event.completed} aria-label={event.title}
@@ -84,7 +90,7 @@ export default function WeeklyPage() {
                         <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                           <span className={cn('block text-base leading-normal', event.completed && 'text-muted-foreground line-through')}>{event.title}</span>
                           <span className="mt-1 flex flex-wrap gap-x-3 text-sm text-muted-foreground">
-                            {event.startTime && <span className="font-mono tabular-nums">{event.startTime}</span>}{planName}
+                            {event.startTime && <span className="font-mono tabular-nums">{event.startTime}</span>} 
                           </span>
                         </span>
                       </label>
