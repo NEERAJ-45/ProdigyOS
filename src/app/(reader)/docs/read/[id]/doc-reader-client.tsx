@@ -178,6 +178,7 @@ export function DocReaderClient({ doc }: { doc: DocData }) {
           onHighlight={() => setHighlightKey((k) => k + 1)}
           pdfControls={
             <>
+              <a href={`/api/docs/read/${doc.id}?download=1`} download className="shrink-0 rounded border border-zinc-700 px-3 py-1.5 text-xs text-zinc-300 hover:bg-zinc-800">Download PDF</a>
               <div className="flex items-center gap-0">
                 <Button variant="outline" size="icon" onClick={() => setPageNumber((p) => Math.max(1, p - 1))} disabled={pageNumber <= 1}>
                   <ChevronLeft className="h-4 w-4" />

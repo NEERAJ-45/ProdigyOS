@@ -47,3 +47,6 @@ logs/
 
 .vercel
 .env*
+
+# mobile logs
+*.log

@@ -5,6 +5,7 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  { files: ['mobile/metro.config.js'], rules: { '@typescript-eslint/no-require-imports': 'off' } },
   {
     rules: {
       "react-hooks/set-state-in-effect": "warn",

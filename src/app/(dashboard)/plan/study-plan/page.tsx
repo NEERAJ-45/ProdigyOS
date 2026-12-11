@@ -1,77 +1,39 @@
 'use client';
 
 import * as React from 'react';
-import dynamic from 'next/dynamic';
-import type { ExcalidrawProps } from '@excalidraw/excalidraw/types';
+import StudyCanvas from '@/components/plan/StudyCanvas';
 import { Loader2, Maximize, Minimize, Plus, Trash2, CloudOff, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { useBoardsQuery, useSaveWhiteboard, useDeleteWhiteboard } from '@/hooks/use-whiteboard';
-import { parseScene, serializeScene } from '@/lib/whiteboard-scene';
+import { useBoardsQuery } from '@/hooks/use-whiteboard';
+import { useBoardAutosave } from '@/hooks/use-board-autosave';
 import type { WhiteboardRecord } from '@/lib/services/whiteboard';
-
-import '@excalidraw/excalidraw/index.css';
-
-const Excalidraw = dynamic(async () => (await import('@excalidraw/excalidraw')).Excalidraw, {
-  ssr: false,
-}) as unknown as React.ComponentType<ExcalidrawProps>;
 
 const ACTIVE_KEY = 'samundar-wb-active';
 const uid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
-type SceneChange = NonNullable<ExcalidrawProps['onChange']>;
-
-interface SceneProps {
-  board: WhiteboardRecord;
-  onChange: SceneChange;
-}
-
-function Scene({ board, onChange }: SceneProps) {
-  // initialData is only read on mount; remount per board via key. Scene changes after
-  // autosave must not re-render the canvas, so the dep is intentionally boardId only.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const initialData = React.useMemo(() => parseScene(board.scene), [board.boardId]);
-
-  return (
-    <Excalidraw
-      initialData={initialData}
-      onChange={onChange}
-      theme="dark"
-      UIOptions={{ canvasActions: { loadScene: false, saveToActiveFile: false } }}
-    />
-  );
-}
-
 export default function WhiteboardPage() {
   const { data, isLoading } = useBoardsQuery();
-  const saveBoard = useSaveWhiteboard();
-  const deleteBoard = useDeleteWhiteboard();
-  const boards = data?.data ?? [];
+  const { drafts, change, flush, deleteBoard, saveName } = useBoardAutosave();
+  const boards = (data?.data ?? []).filter(b => drafts[b.boardId]?.status !== 'deleting');
 
   const [activeId, setActiveId] = React.useState<string | null>(() => {
     if (typeof window === 'undefined') return null;
     return window.localStorage.getItem(ACTIVE_KEY);
   });
   const [fullscreen, setFullscreen] = React.useState(false);
-  const [saveState, setSaveState] = React.useState<'idle' | 'saving' | 'saved' | 'offline'>('idle');
+  const [boardError, setBoardError] = React.useState('');
   const [nameDialog, setNameDialog] = React.useState<
     { mode: 'create' } | { mode: 'rename'; board: WhiteboardRecord } | null
   >(null);
   const [nameValue, setNameValue] = React.useState('');
 
   const containerRef = React.useRef<HTMLDivElement>(null);
-  const activeIdRef = React.useRef<string | null>(activeId);
-  const pendingRef = React.useRef<{ boardId: string; scene: string } | null>(null);
-  const timerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  const saveBoardRef = React.useRef(saveBoard);
-  React.useEffect(() => {
-    saveBoardRef.current = saveBoard;
-  });
-
   const activeBoard = boards.find((b) => b.boardId === activeId) ?? boards[0] ?? null;
+  const draft = activeBoard && drafts[activeBoard.boardId];
+  const saveState = draft?.status;
 
   React.useEffect(() => {
-    activeIdRef.current = activeBoard?.boardId ?? null;
     if (activeBoard) window.localStorage.setItem(ACTIVE_KEY, activeBoard.boardId);
   }, [activeBoard]);
 
@@ -79,48 +41,8 @@ export default function WhiteboardPage() {
     document.title = activeBoard ? `${activeBoard.name} — Whiteboard` : 'Whiteboard';
   }, [activeBoard]);
 
-  const flush = React.useCallback(() => {
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-    if (!pendingRef.current) return;
-    const { boardId, scene } = pendingRef.current;
-    pendingRef.current = null;
-    setSaveState('saving');
-    saveBoardRef.current.mutate(
-      { boardId, scene },
-      {
-        onSuccess: () => setSaveState('saved'),
-        onError: () => setSaveState('offline'),
-      },
-    );
-  }, []);
-
-  const flushRef = React.useRef(flush);
-  React.useEffect(() => {
-    flushRef.current = flush;
-  });
-
-  React.useEffect(() => {
-    const onUnload = () => flushRef.current();
-    window.addEventListener('beforeunload', onUnload);
-    return () => {
-      window.removeEventListener('beforeunload', onUnload);
-      flushRef.current();
-    };
-  }, []);
-
-  const handleSceneChange = React.useCallback<SceneChange>((elements, appState, files) => {
-    const boardId = activeIdRef.current;
-    if (!boardId) return;
-    pendingRef.current = { boardId, scene: serializeScene(elements, appState, files) };
-    if (timerRef.current) clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(flushRef.current, 1000);
-  }, []);
-
   const selectBoard = (boardId: string) => {
-    flushRef.current();
+    if (activeBoard) flush(activeBoard.boardId);
     setActiveId(boardId);
   };
 
@@ -150,24 +72,33 @@ export default function WhiteboardPage() {
     setNameDialog({ mode: 'rename', board });
   };
 
-  const submitName = () => {
+  const submitName = async () => {
     if (!nameDialog) return;
     const name = nameValue.trim();
     setNameDialog(null);
     if (!name) return;
-    if (nameDialog.mode === 'create') {
-      const boardId = uid();
-      saveBoard.mutate({ boardId, name }, { onSuccess: () => setActiveId(boardId) });
-    } else if (name !== nameDialog.board.name) {
-      saveBoard.mutate({ boardId: nameDialog.board.boardId, name });
+    setBoardError('');
+    try {
+      if (nameDialog.mode === 'create') {
+        const boardId = uid();
+        await saveName(boardId, name);
+        selectBoard(boardId);
+      } else if (name !== nameDialog.board.name) {
+        await saveName(nameDialog.board.boardId, name);
+      }
+    } catch {
+      setBoardError('Could not save board name.');
     }
   };
 
-  const removeBoard = (board: WhiteboardRecord) => {
+  const removeBoard = async (board: WhiteboardRecord) => {
     if (!window.confirm(`Delete "${board.name}"?`)) return;
-    flushRef.current();
-    deleteBoard.mutate({ boardId: board.boardId });
-    if (activeId === board.boardId) setActiveId(null);
+    setBoardError('');
+    try {
+      await deleteBoard(board.boardId);
+    } catch {
+      setBoardError(`Could not delete ${board.name}.`);
+    }
   };
 
   const focusRing = 'outline-none focus-visible:ring-2 focus-visible:ring-zinc-500';
@@ -184,6 +115,7 @@ export default function WhiteboardPage() {
     ) : saveState === 'offline' ? (
       <span className="flex items-center gap-1 text-[10px] text-red-400">
         <CloudOff className="h-3 w-3" /> Save failed
+        <button className={focusRing + ' underline'} onClick={() => activeBoard && flush(activeBoard.boardId)}>Retry</button>
       </span>
     ) : null;
 
@@ -238,6 +170,7 @@ export default function WhiteboardPage() {
         </div>
 
         <div className="ml-2 flex shrink-0 items-center gap-2">
+          {boardError && <span role="alert" className="text-xs text-red-400">{boardError}</span>}
           {saveBadge}
           <button
             onClick={toggleFullscreen}
@@ -271,7 +204,7 @@ export default function WhiteboardPage() {
             </button>
           </div>
         ) : activeBoard ? (
-          <Scene board={activeBoard} onChange={handleSceneChange} />
+          <StudyCanvas key={activeBoard.boardId} board={draft?.scene !== undefined ? { ...activeBoard, scene: draft.scene } : activeBoard} onChange={change} />
         ) : null}
       </div>
 

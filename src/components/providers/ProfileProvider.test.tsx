@@ -41,22 +41,26 @@ it('waits for the first session result and preserves an edited draft during refr
   expect(screen.getByRole('textbox')).toHaveValue('Keep this draft');
 });
 
-it('opens immediately for a signed-out session without checking onboarding', () => {
+it('shows the bolt for 1.5 seconds on a fast signed-out launch', () => {
+  vi.useFakeTimers();
   const fetch = vi.fn();
   vi.stubGlobal('fetch', fetch);
   useSession.mockReturnValue({ status: 'unauthenticated', data: null });
   render(workspace());
+  act(() => vi.advanceTimersByTime(1499));
+  expect(screen.getByRole('status')).toBeInTheDocument();
+  act(() => vi.advanceTimersByTime(1));
   expect(screen.getByRole('textbox')).toBeVisible();
   expect(screen.queryByRole('status')).not.toBeInTheDocument();
   expect(fetch).not.toHaveBeenCalled();
 });
 
-it('opens immediately for a first-time user and dismisses onboarding on completion', async () => {
+it('opens for a first-time user and dismisses onboarding on completion', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ onboarded: false })));
   useSession.mockReturnValue(signedIn);
   render(workspace());
+  const finish = await screen.findByRole('button', { name: 'Finish onboarding' }, { timeout: 5000 });
   expect(screen.getByRole('textbox')).toBeVisible();
-  const finish = await screen.findByRole('button', { name: 'Finish onboarding' });
   fireEvent.click(finish);
   expect(finish).not.toBeInTheDocument();
 });

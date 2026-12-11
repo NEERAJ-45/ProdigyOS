@@ -26,6 +26,11 @@ const ProfileContext = createContext<ProfileContextType | undefined>(undefined);
 export function ProfileProvider({ children }: { children: React.ReactNode }) {
   const { data: session, status } = useSession();
   const [sessionResolved, setSessionResolved] = useState(status !== 'loading');
+  const [minimumElapsed, setMinimumElapsed] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setMinimumElapsed(true), 1500);
+    return () => window.clearTimeout(timer);
+  }, []);
   const [onboarding, setOnboarding] = useState<'checking' | 'needed' | 'done'>('checking');
   const email = session?.user?.email;
   const skipKey = email ? `${STORAGE_KEYS.ONBOARDING_SKIPPED}:${email.toLowerCase()}` : null;
@@ -90,7 +95,7 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
   const userName  = session?.user?.name  ?? '';
   const userRole  = (session?.user as { role?: string } | undefined)?.role ?? 'User';
 
-  if (!sessionResolved) return <BoltLoader />;
+  if (!minimumElapsed || !sessionResolved) return <BoltLoader />;
 
   return (
     <ProfileContext.Provider value={{ userEmail, userName, userRole, customDbUrl: '', dbConnected: false, logout, updateEmail }}>

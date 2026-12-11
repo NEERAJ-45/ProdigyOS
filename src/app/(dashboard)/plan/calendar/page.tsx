@@ -1,10 +1,12 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import Image from 'next/image';
+import fire from '../../../../../mobile/assets/images/liveemoji-fire.webp';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { addMonths, format, subMonths } from 'date-fns';
-import { CalendarDays, ChevronLeft, ChevronRight, FileUp, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, FileUp, Flame, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { datesForMonth, dateKey, parseDateKey } from '@/lib/schedule-plans/date-mapping';
 import { applyLegacyStartDate, draftsToEvents, parseScheduleCsv } from '@/lib/schedule-plans/csv';
 import type { ImportedScheduleDraft, ScheduleEvent } from '@/lib/schedule-plans/types';
@@ -12,14 +14,12 @@ import { useCreateSchedulePlan, useDeleteSchedulePlan, useSchedulePlansQuery, us
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
-import { Button as HeroButton, Card, Chip } from '@heroui/react';
+import { Button as HeroButton } from '@heroui/react';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { useAllCompletionsQuery } from '@/hooks/use-completions';
 import { ROADMAPS } from '@/data/roadmaps';
 import { buildDayCounts, bucketFor } from '@/lib/analytics-charts';
-import { FIRE_COLORS, fireTint } from '@/lib/fire-heatmap';
-import { ActivityHeatmap } from '@/components/charts/activity-heatmap';
 
 /* ------------------------------------------------------------------ */
 /* Task mutations (inline so this stays a single file)                 */
@@ -83,7 +83,7 @@ function useDeleteTask() {
 type EventForm = { title: string; date: string; startTime: string; endTime: string; category: string; notes: string };
 const emptyForm = (date: string): EventForm => ({ title: '', date, startTime: '', endTime: '', category: '', notes: '' });
 
-const cellClass = 'min-h-0 overflow-hidden rounded-lg border bg-card p-2 text-left transition-colors hover:border-muted-foreground/30';
+const cellClass = 'flex min-h-16 flex-col items-center justify-center bg-card hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring';
 
 const gridVariants = { hidden: {}, show: { transition: { staggerChildren: 0.008 } } };
 const cellVariants = {
@@ -94,23 +94,6 @@ const rowVariants = {
   hidden: { opacity: 0, y: 6 },
   show: (i: number) => ({ opacity: 1, y: 0, transition: { delay: i * 0.025, duration: 0.2, ease: [0.16, 1, 0.3, 1] as const } }),
 };
-
-function EventChip({ event }: { event: ScheduleEvent }) {
-  return (
-    <span
-      className={cn(
-        'mb-1 block truncate rounded border px-1.5 py-1 text-[11px] leading-tight',
-        event.completed
-          ? 'border-border/60 bg-secondary/40 text-muted-foreground line-through'
-          : 'border-border bg-secondary/70 text-foreground/90',
-      )}
-      title={event.title}
-    >
-      {event.startTime && <span className="font-medium tabular-nums">{event.startTime} </span>}
-      {event.title}
-    </span>
-  );
-}
 
 function EventRow({
   event,
@@ -247,9 +230,8 @@ export default function CalendarPlansPage() {
   }, [activePlan]);
   const selectedEvents = eventsByDate.get(selectedDate) ?? [];
   const todayKey = dateKey(new Date());
-
+  
   function resetImport() {
-    setPending(null); setImportName(''); setImportStart(''); setImportError('');
   }
 
   async function chooseFile(file: File) {
@@ -376,12 +358,11 @@ export default function CalendarPlansPage() {
   return <div className="flex min-h-full flex-col gap-4 p-4 md:p-6">
     {plans.length > 0 && (
       <div className="flex shrink-0 gap-2 overflow-x-auto border-b pb-2">
-        {plans.map((plan, index) => (
+        {plans.map((plan) => (
           <HeroButton
             key={plan.scheduleId}
             size="sm"
             aria-pressed={plan.scheduleId === activePlan?.scheduleId}
-            aria-label={`Tab ${index + 1}: ${plan.name}`}
             title={plan.name}
             onPress={() => { setActiveId(plan.scheduleId); setSelectedDate(plan.startDate); setMonth(parseDateKey(plan.startDate)); }}
             variant="light"
@@ -392,7 +373,7 @@ export default function CalendarPlansPage() {
                 : 'text-muted-foreground hover:bg-secondary hover:text-foreground',
             )}
           >
-            Tab {index + 1}
+            {plan.name}
           </HeroButton>
         ))}
       </div>
@@ -400,7 +381,9 @@ export default function CalendarPlansPage() {
 
     {!activePlan ? <EmptyState onImport={() => setImportOpen(true)} /> : <>
       <div className="flex shrink-0 flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">{activePlan.name}</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">{format(month, 'MMMM yyyy')}</h1>
+        <HeroButton isIconOnly variant="light" aria-label="Previous month" onPress={() => setMonth(value => subMonths(value, 1))}><ChevronLeft size={18} /></HeroButton>
+        <HeroButton isIconOnly variant="light" aria-label="Next month" onPress={() => setMonth(value => addMonths(value, 1))}><ChevronRight size={18} /></HeroButton>
         <div className="flex flex-wrap items-center gap-2">
           <HeroButton size="sm" className="bg-primary text-primary-foreground" onPress={openAdd} data-agent-action="event-add" data-agent-label="Add task"><Plus className="h-4 w-4" /> Add task</HeroButton>
           <HeroButton variant="bordered" size="sm" className="border border-border text-foreground" onPress={() => { setImportError(''); setImportOpen(true); }} data-agent-action="calendar-import" data-agent-label="Import schedule"><FileUp className="h-4 w-4" /> Import schedule</HeroButton>
@@ -411,18 +394,7 @@ export default function CalendarPlansPage() {
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col rounded-xl border bg-card p-3 md:p-5">
-        <Card as="section" aria-label="Streak" shadow="none" className="mb-4 shrink-0 overflow-visible border bg-card p-3 text-card-foreground">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-sm font-medium">Streak</h2>
-            <Chip size="sm" className="bg-secondary text-muted-foreground">Last 7 weeks</Chip>
-          </div>
-          <ActivityHeatmap dates={activityDates} colors={FIRE_COLORS} />
-        </Card>
-        <div className="mb-4 flex shrink-0 items-center justify-between">
-          <HeroButton isIconOnly size="sm" variant="light" aria-label="Previous month" onPress={() => setMonth((value) => subMonths(value, 1))} className="text-muted-foreground"><ChevronLeft className="h-4 w-4" /></HeroButton>
-          <h2 className="text-sm font-medium">{format(month, 'MMMM yyyy')}</h2>
-          <HeroButton isIconOnly size="sm" variant="light" aria-label="Next month" onPress={() => setMonth((value) => addMonths(value, 1))} className="text-muted-foreground"><ChevronRight className="h-4 w-4" /></HeroButton>
-        </div>
+        <div className="overflow-x-auto p-1"><div className="min-w-[336px]">
         <div className="mb-2 grid shrink-0 grid-cols-7 text-center text-xs text-muted-foreground">
           {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => <span key={day}>{day}</span>)}
         </div>
@@ -431,13 +403,15 @@ export default function CalendarPlansPage() {
           variants={gridVariants}
           initial={reduceMotion ? false : 'hidden'}
           animate="show"
-          className="grid min-h-0 flex-1 grid-cols-7 gap-1"
+          className="grid grid-cols-7 gap-px overflow-hidden rounded-md border bg-border"
           style={{ gridTemplateRows: `repeat(${weeks}, minmax(0, 1fr))` }}
         >
           {cells.map((date) => {
             const key = dateKey(date);
             const dayEvents = eventsByDate.get(key) ?? [];
-            const done = dayEvents.filter((event) => event.completed).length;
+             const count = key <= todayKey ? counts.get(key) ?? 0 : 0;
+             const heat = Number(bucketFor(count, maxCount));
+             const size = 12 + heat * 3;
             const inMonth = date.getMonth() === month.getMonth();
             return (
               <motion.button
@@ -447,20 +421,20 @@ export default function CalendarPlansPage() {
                 onClick={() => openDay(key)}
                 data-agent-action={`day-${key}`}
                 data-agent-label={`Open ${key}`}
-                aria-label={`${format(date, 'EEEE, MMM d')}${dayEvents.length ? `, ${dayEvents.length} scheduled` : ', nothing scheduled'}`}
-                className={cn(cellClass, !inMonth && 'opacity-45', key === selectedDate && 'ring-2 ring-ring')}
-                style={key > todayKey || key === selectedDate ? undefined : fireTint(bucketFor(counts.get(key) ?? 0, maxCount))}
+                aria-current={key === todayKey ? 'date' : undefined}
+                aria-haspopup="dialog"
+                aria-label={`${format(date, 'EEEE, MMM d')}, ${count} completions, ${dayEvents.length} scheduled`}
+                className={cn(cellClass, !inMonth && 'text-muted-foreground', key === selectedDate && 'ring-1 ring-inset ring-ring')}
               >
-                <div className="mb-1 flex items-baseline justify-between">
-                  <span className={cn('text-xs tabular-nums', key === todayKey ? 'font-semibold text-foreground' : 'font-medium text-muted-foreground')}>{format(date, 'd')}</span>
-                  {dayEvents.length > 0 && <span className="font-mono text-[11px] tabular-nums text-muted-foreground">{done}/{dayEvents.length}</span>}
-                </div>
-                {dayEvents.slice(0, 2).map((event) => <EventChip key={event.id} event={event} />)}
-                {dayEvents.length > 2 && <span className="text-[11px] text-muted-foreground tabular-nums">+{dayEvents.length - 2} more</span>}
+                <span className={cn('font-medium tabular-nums', key === todayKey && 'underline underline-offset-4')}>{date.getDate()}</span>
+                <span aria-hidden="true" className="grid h-7 place-items-center" style={{ opacity: 0.4 + heat * 0.15 }}>
+                  {heat > 0 && (reduceMotion ? <Flame size={size} className="text-orange-500" /> : <Image unoptimized src={fire} alt="" width={size} height={size} />)}
+                </span>
               </motion.button>
             );
           })}
         </motion.div>
+        </div></div>
       </div>
     </>}
 

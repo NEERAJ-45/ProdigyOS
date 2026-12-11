@@ -1,0 +1,15 @@
+node_modules/
+.next/
+out/
+dist/
+.expo/
+android/
+ios/
+build/
+coverage/
+.vercel/
+.git/
+.env*
+*.log
+*.apk
+*.aab

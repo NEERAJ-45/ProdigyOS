@@ -22,7 +22,7 @@ export interface SaveWhiteboardRequest {
   userEmail: string;
   /** Rename / create board. Omit when only saving the scene. */
   name?: string;
-  /** Serialized Excalidraw scene JSON. Omit when only renaming. */
+  /** Serialized board document. Omit when only renaming. */
   scene?: string;
 }
 

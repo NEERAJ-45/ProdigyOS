@@ -1,49 +1,52 @@
-import { restore, serializeAsJSON } from '@excalidraw/excalidraw';
-import type { ExcalidrawInitialDataState } from '@excalidraw/excalidraw/types';
+import { z } from 'zod';
 
-export const DARK_BG = '#1e1e1e';
+const id = z.string().min(1);
+const shapeSchema = z.strictObject({
+  id, kind: z.enum(['rectangle', 'ellipse']), x: z.number(), y: z.number(),
+  width: z.number().positive(), height: z.number().positive(), label: z.string(),
+});
+const connectionSchema = z.strictObject({ id, from: id, to: id });
+const canvasSchema = z.strictObject({
+  version: z.literal(1), shapes: z.array(shapeSchema), connections: z.array(connectionSchema),
+}).refine(({ shapes, connections }) => {
+  const shapeIds = new Set(shapes.map(shape => shape.id));
+  const allIds = new Set([...shapeIds, ...connections.map(edge => edge.id)]);
+  return allIds.size === shapes.length + connections.length &&
+    connections.every(({ from, to }) => shapeIds.has(from) && shapeIds.has(to));
+});
 
-// serializeAsJSON is Excalidraw's official serializer: it strips ephemeral appState
-// fields (e.g. collaborators: Map) that break on a JSON round-trip.
-// Type MUST be 'local': 'database' intentionally omits image files from the JSON
-// (Excalidraw expects a database backend to store them separately) — we keep
-// everything in one scene string, so 'local' (the .excalidraw format) is correct.
-export function serializeScene(
-  elements: Parameters<typeof serializeAsJSON>[0],
-  appState: Parameters<typeof serializeAsJSON>[1],
-  files: Parameters<typeof serializeAsJSON>[2],
-): string {
-  return serializeAsJSON(elements, appState, files, 'local');
+export type Shape = z.infer<typeof shapeSchema>;
+export type Connection = z.infer<typeof connectionSchema>;
+export type CanvasDoc = z.infer<typeof canvasSchema>;
+
+type ParsedScene = { kind: 'editable'; doc: CanvasDoc } | { kind: 'legacy' | 'unreadable'; raw: string };
+
+export function parseScene(raw: string | undefined): ParsedScene {
+  if (!raw) return { kind: 'editable', doc: { version: 1, shapes: [], connections: [] } };
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    return { kind: 'unreadable', raw };
+  }
+  // Before the official Excalidraw serializer, boards stored elements/appState/files without a type.
+  if (value && typeof value === 'object' && 'elements' in value && Array.isArray(value.elements)) {
+    if ('type' in value ? value.type === 'excalidraw' : 'appState' in value || 'files' in value) {
+      return { kind: 'legacy', raw };
+    }
+  }
+  const doc = canvasSchema.safeParse(value);
+  return doc.success ? { kind: 'editable', doc: doc.data } : { kind: 'unreadable', raw };
 }
 
-// restore sanitizes a parsed scene back into a valid Excalidraw state.
-export function parseScene(scene: string | undefined): ExcalidrawInitialDataState {
-  const fallback: ExcalidrawInitialDataState = {
-    elements: [],
-    appState: { viewBackgroundColor: DARK_BG },
-    files: {},
-  };
-  if (!scene) return fallback;
-  try {
-    const parsed = JSON.parse(scene);
-    const parsedAppState = { ...(parsed.appState ?? {}) };
-    // Legacy scenes saved the raw appState, whose Map/Set fields (collaborators, pointers,
-    // followedBy, imageCache) JSON-stringify to plain objects and crash Excalidraw's
-    // internal iterators. They are ephemeral live state — safe to drop.
-    for (const ephemeral of ['collaborators', 'pointers', 'followedBy', 'imageCache']) {
-      delete parsedAppState[ephemeral];
-    }
-    const { elements, appState, files } = restore(
-      { elements: parsed.elements, appState: parsedAppState, files: parsed.files ?? {} },
-      null,
-      null,
-    );
-    return {
-      elements,
-      appState,
-      files: files ?? {},
-    };
-  } catch {
-    return fallback;
-  }
+// File envelope and element fields: https://docs.eraser.io/freeform-diagram-format.md
+export function exportEraser(title: string, doc: CanvasDoc): string {
+  const elements = [
+    ...doc.shapes.map(({ id, kind, x, y, width, height, label }) => ({
+      tag: 'Shape', id, shape: kind, x, y, width, height,
+      texts: label.split(/\r\n|\r|\n/).map(text => ({ text })),
+    })),
+    ...doc.connections.map(({ id, from, to }) => ({ tag: 'Relationship', id, from, to })),
+  ];
+  return `freeform-diagram\n\n${JSON.stringify({ title, elements }, null, 2)}`;
 }

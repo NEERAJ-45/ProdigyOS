@@ -68,38 +68,42 @@ export default function WeeklyPage() {
                 <Link href="/plan/calendar">Add a session in Calendar <ArrowUpRight aria-hidden="true" size={16} /></Link>
               </Button>
             </section>
-          ) : dates.map(date => {
-            const events = byDate.get(date) ?? [];
-            const day = parseDateKey(date);
-            const today = date === todayKey;
-            return (
-              <section key={date} aria-labelledby={`day-${date}`} className="grid grid-cols-[5rem_minmax(0,1fr)] border-b sm:grid-cols-[11rem_minmax(0,1fr)]">
-                <h2 id={`day-${date}`} className="relative border-e py-4 pe-2 sm:pe-4">
-                  <time dateTime={date} aria-current={today ? 'date' : undefined} className="flex flex-wrap items-baseline gap-x-2">
-                    <span className="font-serif text-xl tabular-nums sm:text-2xl">{format(day, 'dd')}</span>
-                  </time>
-                  {today && <span className="flex items-center gap-2 text-xs font-medium text-primary"><span aria-hidden="true" className="h-0.5 w-4 bg-current" />Today</span>}
-                </h2>
-                {events.length ? <ul className="min-w-0 divide-y ps-3 sm:ps-6">
-                  {events.map(({ scheduleId, event }) => (
-                    <li key={`${scheduleId}:${event.id}`}>
-                      <label className="flex min-h-11 cursor-pointer items-baseline gap-3 py-4">
-                        <input type="checkbox" checked={!!event.completed} aria-label={event.title}
-                          onChange={e => update.mutate({ scheduleId, eventId: event.id, completed: e.target.checked })}
-                          className="size-4 shrink-0 self-start mt-1 accent-primary" />
-                        <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                          <span className={cn('block text-base leading-normal', event.completed && 'text-muted-foreground line-through')}>{event.title}</span>
-                          <span className="mt-1 flex flex-wrap gap-x-3 text-sm text-muted-foreground">
-                            {event.startTime && <span className="font-mono tabular-nums">{event.startTime}</span>} 
-                          </span>
-                        </span>
-                      </label>
-                    </li>
-                  ))}
-                </ul> : <p className="self-center ps-3 text-sm text-muted-foreground sm:ps-6">Open day</p>}
-              </section>
-            );
-          })}
+          ) : (
+            <div className="border-x border-b">
+              {dates.map(date => {
+                const events = byDate.get(date) ?? [];
+                const day = parseDateKey(date);
+                const today = date === todayKey;
+                return (
+                  <section key={date} aria-labelledby={`day-${date}`} className="grid grid-cols-[5rem_minmax(0,1fr)] border-b last:border-b-0 sm:grid-cols-[11rem_minmax(0,1fr)]">
+                    <h2 id={`day-${date}`} className="relative border-e py-4 pe-2 sm:pe-4">
+                      <time dateTime={date} aria-current={today ? 'date' : undefined} className="flex flex-wrap items-baseline gap-x-2">
+                        <span className="font-serif text-xl tabular-nums sm:text-2xl">{format(day, 'dd')}</span>
+                      </time>
+                      {today && <span className="flex items-center gap-2 text-xs font-medium text-primary"><span aria-hidden="true" className="h-0.5 w-4 bg-current" />Today</span>}
+                    </h2>
+                    {events.length ? <ul className="min-w-0 divide-y ps-3 sm:ps-6">
+                      {events.map(({ scheduleId, event }) => (
+                        <li key={`${scheduleId}:${event.id}`}>
+                          <label className="flex min-h-11 cursor-pointer items-baseline gap-3 py-4">
+                            <input type="checkbox" checked={!!event.completed} aria-label={event.title}
+                              onChange={e => update.mutate({ scheduleId, eventId: event.id, completed: e.target.checked })}
+                              className="size-4 shrink-0 self-start mt-1 accent-primary" />
+                            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                              <span className={cn('block text-base leading-normal', event.completed && 'text-muted-foreground line-through')}>{event.title}</span>
+                              <span className="mt-1 flex flex-wrap gap-x-3 text-sm text-muted-foreground">
+                                {event.startTime && <span className="font-mono tabular-nums">{event.startTime}</span>}
+                              </span>
+                            </span>
+                          </label>
+                        </li>
+                      ))}
+                    </ul> : <p className="self-center ps-3 text-sm text-muted-foreground sm:ps-6">Open day</p>}
+                  </section>
+                );
+              })}
+            </div>
+          )}
         {update.isError && <p role="alert" className="py-4 text-sm">Couldn’t save the change. Select the session again to retry.</p>}
       </div>
     </div>

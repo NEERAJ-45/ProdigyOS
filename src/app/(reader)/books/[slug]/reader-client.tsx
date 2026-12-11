@@ -193,6 +193,7 @@ export function BookReaderClient({ book, title: propTitle, pdfUrl: propPdfUrl, b
             <div className="w-px h-4 bg-zinc-800 shrink-0" />
             <BookOpen className="h-4 w-4 text-zinc-500 shrink-0" />
             <h1 className="text-sm font-medium text-zinc-200 truncate">{displayTitle}</h1>
+            {pdfUrl && <a href={pdfUrl} download={/\.pdf$/i.test(displayTitle) ? displayTitle : `${displayTitle}.pdf`} className="shrink-0 rounded border border-zinc-700 px-3 py-1.5 text-xs text-zinc-300 hover:bg-zinc-800">Download PDF</a>}
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             <Button variant="outline" size="icon" onClick={zoomOut} disabled={scale <= 0.5}>
