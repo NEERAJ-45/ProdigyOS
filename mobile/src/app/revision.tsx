@@ -8,14 +8,20 @@ import {
   RotateCcw,
   Trash2,
 } from 'lucide-react-native';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from 'react-native';
 
 import { ScreenShell } from '@/components/layout/screen-shell';
 import { Button, TextField } from '@/components/ui/controls';
 import { Card } from '@/components/ui/surface';
 import { AppText } from '@/components/ui/text';
-import { useDeleteRevision, useRevisions, useSaveRevision } from '@/hooks/use-revision';
+import {
+  REVISION_LOCAL_KEY,
+  useDeleteRevision,
+  useRevisions,
+  useSaveRevision,
+} from '@/hooks/use-revision';
 import { useSession } from '@/hooks/use-session';
 import {
   applyRating,
@@ -39,8 +45,6 @@ type RevisionItem = {
 
 type Tab = 'due' | 'completed' | 'upcoming';
 type SyncState = 'idle' | 'saving' | 'saved' | 'error';
-
-const LOCAL_KEY = 'revision-scheduler-items';
 
 const RATING_BUTTONS: { rating: Rating; key: string; label: string; color: string }[] = [
   { rating: 'again', key: '1', label: 'Again', color: colors.dangerText },
@@ -73,15 +77,33 @@ export default function RevisionScreen() {
   const saveRevision = useSaveRevision();
   const deleteRevision = useDeleteRevision();
 
-  useEffect(() => {
-    (async () => {
-      setItems(await readJson<RevisionItem[]>(LOCAL_KEY, []));
-      setReady(true);
-    })();
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      readJson<RevisionItem[]>(REVISION_LOCAL_KEY, []).then((stored) => {
+        if (cancelled) return;
+        setItems(stored);
+        setReady(true);
+      });
+      return () => {
+        cancelled = true;
+      };
+    }, []),
+  );
 
   useEffect(() => {
-    if (remote?.length) setItems(remote);
+    if (!remote?.length) return;
+    setItems((prev) => {
+      const remoteIds = new Set(remote.map((item) => item.id));
+      const remoteConcepts = new Set(remote.map((item) => item.concept.toLowerCase()));
+      return [
+        ...remote,
+        ...prev.filter(
+          (item) =>
+            !remoteIds.has(item.id) && !remoteConcepts.has(item.concept.toLowerCase()),
+        ),
+      ];
+    });
   }, [remote]);
 
   useEffect(
@@ -93,7 +115,7 @@ export default function RevisionScreen() {
 
   const persist = (next: RevisionItem[]) => {
     setItems(next);
-    writeJson(LOCAL_KEY, next);
+    writeJson(REVISION_LOCAL_KEY, next);
   };
 
   const save = (item: RevisionItem) => {

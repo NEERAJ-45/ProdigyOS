@@ -33,7 +33,7 @@ const styles = StyleSheet.create({
   tile: {
     width: '48%',
     gap: 6,
-    padding: 14,
+    padding: 16,
     borderRadius: radius.lg,
     backgroundColor: colors.surface,
     borderWidth: 1,

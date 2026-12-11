@@ -1,10 +1,15 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronDown, ChevronLeft, ChevronUp, ExternalLink } from 'lucide-react-native';
+import {
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronUp,
+  RotateCcw,
+} from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  Linking,
   Pressable,
   StyleSheet,
   View,
@@ -12,11 +17,12 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Checkbox, TextField } from '@/components/ui/controls';
-import { Badge, ProgressBar } from '@/components/ui/surface';
+import { Badge, IconButton, ProgressBar } from '@/components/ui/surface';
 import { AppText } from '@/components/ui/text';
 import { ROADMAP_CONTENT, type RoadmapGroup, type RoadmapItem } from '@/data/roadmap-items';
 import { ROADMAP_CATEGORIES } from '@/data/roadmaps';
 import { useCompletions, useToggleCompletion } from '@/hooks/use-completions';
+import { useAddProblemRevision } from '@/hooks/use-revision';
 import { colors, radius, space, type ToneName } from '@/theme/tokens';
 
 const DIFFICULTY_TONE: Record<string, ToneName> = {
@@ -42,7 +48,9 @@ export default function RoadmapDetailScreen() {
 
   const { data: rows, isLoading } = useCompletions();
   const toggle = useToggleCompletion();
+  const addRevision = useAddProblemRevision();
 
+  const [revisedKeys, setRevisedKeys] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState<Record<string, boolean>>(() =>
     groups[0] ? { [groups[0].key]: true } : {},
@@ -111,6 +119,20 @@ export default function RoadmapDetailScreen() {
       completedAt: done ? undefined : new Date().toISOString(),
       title: item.title,
     });
+  };
+
+  const revise = (group: RoadmapGroup, item: RoadmapItem) => {
+    const key = `${group.storagePrefix}:${item.id}`;
+    if (revisedKeys.has(key)) return;
+    addRevision.mutate(item.title);
+    setRevisedKeys((prev) => new Set(prev).add(key));
+    setTimeout(() => {
+      setRevisedKeys((prev) => {
+        const next = new Set(prev);
+        next.delete(key);
+        return next;
+      });
+    }, 2000);
   };
 
   return (
@@ -225,25 +247,18 @@ export default function RoadmapDetailScreen() {
                     label={item.difficulty}
                     tone={DIFFICULTY_TONE[item.difficulty] ?? 'neutral'}
                   />
-                  {item.link ? (
-                    <Pressable
-                      accessibilityRole="link"
-                      accessibilityLabel={`Open ${item.title}`}
-                      hitSlop={8}
-                      onPress={(event) => {
-                        event.stopPropagation();
-                        Linking.openURL(item.link).catch(() => {});
-                      }}
-                      style={styles.link}
-                    >
-                      <ExternalLink size={13} color={colors.accentText} />
-                      <AppText variant="caption" color={colors.accentText}>
-                        Open
-                      </AppText>
-                    </Pressable>
-                  ) : null}
                 </View>
               </View>
+              <IconButton
+                label={`Add ${item.title} to revision`}
+                onPress={() => revise(group, item)}
+              >
+                {revisedKeys.has(`${group.storagePrefix}:${item.id}`) ? (
+                  <Check size={16} color={colors.successText} />
+                ) : (
+                  <RotateCcw size={16} color={colors.purpleText} />
+                )}
+              </IconButton>
             </Pressable>
           );
         }}

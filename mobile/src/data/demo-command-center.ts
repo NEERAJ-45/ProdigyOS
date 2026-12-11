@@ -47,9 +47,9 @@ export const demoCommandCenter: CommandCenterData = {
     { label: 'System design', value: 'Load balancing', badge: 'Next up' },
   ],
   projects: [
-    { name: 'Foundation OS', status: 'On track', progress: 72 },
-    { name: 'DSA Sheet 250', status: 'Behind', progress: 41 },
-    { name: 'System Design', status: 'On track', progress: 58 },
+    { name: 'Foundation OS', status: 'On track', progress: '72%' },
+    { name: 'DSA Sheet 250', status: 'Behind', progress: '41%' },
+    { name: 'System Design', status: 'On track', progress: '58%' },
   ],
   activities: [
     { text: 'Solved “Longest Consecutive Sequence”', createdAt: daysAgo(0) },

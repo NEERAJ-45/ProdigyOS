@@ -1,8 +1,8 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { Flame } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import { ActivityBars } from '@/components/command-center/activity-bars';
+import { AnimatedFlame } from '@/components/ui/animated-flame';
 import { AppText } from '@/components/ui/text';
 import { colors, radius, space } from '@/theme/tokens';
 
@@ -19,14 +19,14 @@ export function StreakHero({
 }) {
   return (
     <LinearGradient
-      colors={[colors.accentSubtle, colors.surface] as const}
+      colors={[colors.purpleSubtle, colors.surface] as const}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
       style={styles.hero}
     >
       <View style={styles.top}>
         <View style={styles.titles}>
-          <AppText variant="overline" color={colors.accentText} uppercase>
+          <AppText variant="overline" color={colors.purpleText} uppercase>
             Current streak
           </AppText>
           <View style={styles.valueRow}>
@@ -39,18 +39,18 @@ export function StreakHero({
           </View>
         </View>
         <View style={styles.flame}>
-          <Flame size={22} color={colors.accentText} strokeWidth={1.75} />
+          <AnimatedFlame />
         </View>
-      </View>
+      </View> 
 
       <ActivityBars series={series} />
 
       <View style={styles.footer}>
-        <AppText variant="caption" color={colors.textSecondary}>
+        <AppText variant="label" color={colors.textSecondary}>
           {weekCount} solved this week
         </AppText>
         <View style={styles.dot} />
-        <AppText variant="caption" color={colors.textSecondary}>
+        <AppText variant="label" color={colors.textSecondary}>
           {dueCount} due today
         </AppText>
       </View>
@@ -76,7 +76,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.accentSubtle,
+    backgroundColor: colors.purpleSubtle,
   },
   footer: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   dot: { width: 3, height: 3, borderRadius: 2, backgroundColor: colors.textTertiary },

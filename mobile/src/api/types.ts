@@ -25,7 +25,7 @@ export type FocusItem = {
 export type ProjectItem = {
   name: string;
   status: string;
-  progress: number;
+  progress: string;
 };
 
 export type ActivityItem = {

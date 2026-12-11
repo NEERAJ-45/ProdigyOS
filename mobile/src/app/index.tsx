@@ -1,13 +1,15 @@
 import { useRouter } from 'expo-router';
-import { ArrowUpRight, ChevronRight, Search } from 'lucide-react-native';
-import { Pressable, ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ArrowUpRight, Search } from 'lucide-react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { API_BASE } from '@/api/client';
+import { ApiError, API_BASE } from '@/api/client';
 import { StreakHero } from '@/components/command-center/streak-hero';
 import { ScreenShell } from '@/components/layout/screen-shell';
+import { Button as GluestackButton, ButtonText } from '@ui/button';
 import { FadeInSection } from '@/components/ui/fade-in';
 import { ScreenHeader } from '@/components/ui/screen-header';
 import { ListRow, SectionHeader } from '@/components/ui/section';
+import { Skeleton } from '@/components/ui/skeleton';
 import { StatTile } from '@/components/ui/stat-tile';
 import { Badge, Card, IconButton, ProgressBar } from '@/components/ui/surface';
 import { AppText } from '@/components/ui/text';
@@ -27,18 +29,40 @@ function badgeTone(label: string): ToneName {
 
 export default function CommandCenterScreen() {
   const router = useRouter();
-  const { data, isLoading } = useCommandCenter();
+  const { data, isLoading, error, refetch } = useCommandCenter();
   const calendar = useSchedulePlans();
 
-  if (isLoading || !data) {
+  if (isLoading) return <HomeSkeleton />;
+
+  if (!data) {
+    const unauthorized = error instanceof ApiError && error.status === 401;
     return (
-      <View style={styles.loading}>
-        <ActivityIndicator color={colors.accentText} />
-      </View>
+      <ScreenShell>
+        <ScreenHeader overline={todayLabel()} title="Command Center" />
+        <Card style={styles.emptyState}>
+          <AppText variant="heading">
+            {unauthorized ? 'Sign in to load your dashboard' : 'Couldn’t load the dashboard'}
+          </AppText>
+          <AppText variant="body" color={colors.textSecondary}>
+            {unauthorized
+              ? 'Your progress, streak, and projects sync once you sign in.'
+              : `Check that ${API_BASE} is reachable, then try again.`}
+          </AppText>
+          {unauthorized ? (
+            <GluestackButton onPress={() => router.push('/login')}>
+              <ButtonText>Sign in</ButtonText>
+            </GluestackButton>
+          ) : (
+            <GluestackButton variant="outline" onPress={() => refetch()}>
+              <ButtonText>Retry</ButtonText>
+            </GluestackButton>
+          )}
+        </Card>
+      </ScreenShell>
     );
   }
 
-  const { metrics, stats, projects, activities, activitySeries } = data.data;
+  const { metrics, stats, projects, activities, activitySeries } = data;
   const today = formatDate(new Date());
   const tasks = (calendar.data ?? []).flatMap((plan) => plan.events
     .filter((event) => event.date === today)
@@ -56,24 +80,6 @@ export default function CommandCenterScreen() {
             </IconButton>
           }
         />
-        {data.source === 'demo' ? (
-          <Pressable
-            accessibilityRole={data.reason === 'unauthorized' ? 'button' : undefined}
-            disabled={data.reason !== 'unauthorized'}
-            onPress={() => router.push('/login')}
-            style={styles.demoRow}
-          >
-            <Badge label="Demo data" tone="warning" />
-            <AppText variant="caption" color={colors.textTertiary} style={styles.demoText}>
-              {data.reason === 'unauthorized'
-                ? 'Sign in to sync your progress'
-                : `API unreachable at ${API_BASE}`}
-            </AppText>
-            {data.reason === 'unauthorized' ? (
-              <ChevronRight size={14} color={colors.textTertiary} strokeWidth={1.75} />
-            ) : null}
-          </Pressable>
-        ) : null}
       </FadeInSection>
 
       <FadeInSection index={1}>
@@ -97,7 +103,7 @@ export default function CommandCenterScreen() {
         <View style={styles.section}>
           <SectionHeader title="Focus today" action="See all" onAction={() => router.push('/calendar')} />
           <Card style={styles.listCard}>
-            {calendar.isPending ? <ActivityIndicator color={colors.accentText} /> :
+            {calendar.isPending ? <Skeleton height={60} /> :
               calendar.isError ? <AppText>Couldn’t load calendar tasks.</AppText> :
               tasks.length === 0 ? <AppText>Nothing scheduled today.</AppText> : tasks.map(({ plan, event }) => (
               <ListRow
@@ -113,34 +119,50 @@ export default function CommandCenterScreen() {
 
       <FadeInSection index={4}>
         <View style={styles.section}>
-          <SectionHeader title="Projects" action="See all" />
+          <SectionHeader title="Projects" action="See all" onAction={() => router.push('/projects')} />
           <Card style={styles.projectsCard}>
-            {projects.map((project) => (
-              <View key={project.name} style={styles.project}>
-                <View style={styles.projectTop}>
-                  <AppText variant="bodyStrong" numberOfLines={1} style={styles.projectName}>
-                    {project.name}
-                  </AppText>
-                  <Badge label={project.status} tone={badgeTone(project.status)} />
-                </View>
-                <ProgressBar value={project.progress} />
-                <View style={styles.projectMeta}>
-                  <AppText variant="caption" color={colors.textTertiary}>
-                    {project.progress}% complete
-                  </AppText>
-                  <ArrowUpRight size={14} color={colors.textTertiary} strokeWidth={1.75} />
-                </View>
-              </View>
-            ))}
+            {projects.length === 0 ? (
+              <AppText variant="caption" color={colors.textTertiary}>
+                No projects yet.
+              </AppText>
+            ) : projects.map((project) => {
+              const pct = Number.parseInt(project.progress, 10) || 0;
+              return (
+                <Pressable
+                  key={project.name}
+                  accessibilityRole="button"
+                  onPress={() => router.push('/projects')}
+                  style={({ pressed }) => [styles.project, pressed && styles.pressed]}
+                >
+                  <View style={styles.projectTop}>
+                    <AppText variant="bodyStrong" numberOfLines={1} style={styles.projectName}>
+                      {project.name}
+                    </AppText>
+                    <Badge label={project.status} tone={badgeTone(project.status)} />
+                  </View>
+                  <ProgressBar value={pct} />
+                  <View style={styles.projectMeta}>
+                    <AppText variant="caption" color={colors.textTertiary}>
+                      {pct}% complete
+                    </AppText>
+                    <ArrowUpRight size={14} color={colors.textTertiary} strokeWidth={1.75} />
+                  </View>
+                </Pressable>
+              );
+            })}
           </Card>
         </View>
       </FadeInSection>
 
       <FadeInSection index={5}>
         <View style={styles.section}>
-          <SectionHeader title="Recent activity" />
+          <SectionHeader title="Recent activity" action="See all" onAction={() => router.push('/history')} />
           <Card style={styles.listCard}>
-            {activities.slice(0, 4).map((activity, index) => (
+            {activities.length === 0 ? (
+              <AppText variant="caption" color={colors.textTertiary}>
+                No activity yet.
+              </AppText>
+            ) : activities.slice(0, 4).map((activity, index) => (
               <View key={`${activity.createdAt}:${index}`} style={styles.activity}>
                 <View style={styles.activityDot} />
                 <AppText variant="body" style={styles.activityText} numberOfLines={2}>
@@ -158,17 +180,35 @@ export default function CommandCenterScreen() {
   );
 }
 
+function HomeSkeleton() {
+  return (
+    <ScreenShell>
+      <View style={styles.skeletonHeader}>
+        <Skeleton width={96} height={10} />
+        <Skeleton width={180} height={24} />
+      </View>
+      <Skeleton height={150} radius={radius.xl} />
+      <View style={styles.grid}>
+        {[0, 1, 2, 3].map((index) => (
+          <Skeleton key={index} width="48%" height={64} radius={radius.lg} />
+        ))}
+      </View>
+      {[0, 1].map((index) => (
+        <Skeleton key={index} height={120} radius={radius.lg} />
+      ))}
+    </ScreenShell>
+  );
+}
+
 const styles = StyleSheet.create({
-  loading: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg },
-  demoRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.sm },
-  demoText: { flex: 1 },
+  emptyState: { gap: space.md },
+  skeletonHeader: { gap: space.sm },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
   section: { gap: space.md },
   listCard: { paddingVertical: space.sm, gap: 2 },
   projectsCard: { gap: space.lg },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  trailing: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   project: { gap: space.sm },
+  pressed: { opacity: 0.72 },
   projectTop: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -180,5 +220,4 @@ const styles = StyleSheet.create({
   activity: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm },
   activityDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.borderStrong },
   activityText: { flex: 1 },
-  card: { borderRadius: radius.lg },
 });

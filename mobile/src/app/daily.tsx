@@ -1,12 +1,9 @@
 import { useRouter } from 'expo-router';
 import {
-  AlertTriangle,
   BarChart3,
   CalendarDays,
   Check,
   CheckCircle2,
-  ChevronDown,
-  ChevronRight,
   Circle,
   Clock,
   Flame,
@@ -38,6 +35,7 @@ import {
   type SchedulePlan,
 } from '@/hooks/use-schedule-plans';
 import { useSession } from '@/hooks/use-session';
+import { carriedRows } from '@/lib/daily-plan';
 import { formatDate } from '@/lib/revision-scheduler';
 import { readJson, writeJson } from '@/lib/store';
 import { colors, fonts, radius, space } from '@/theme/tokens';
@@ -137,7 +135,7 @@ export default function DailyScreen() {
     [plans, todayKey],
   );
   const eventsDone = todayEvents.filter((event) => event.completed).length;
-  const streak = commandCenter?.data.metrics.streak ?? 0;
+  const streak = commandCenter?.metrics.streak ?? 0;
 
   if (!ready) {
     return (
@@ -183,13 +181,6 @@ export default function DailyScreen() {
       />
 
       <View style={styles.stack}>
-        <MissedSlots
-          plans={plans}
-          todayKey={todayKey}
-          onToggle={(plan, event) =>
-            updateEvent.mutate({ scheduleId: plan.scheduleId, eventId: event.id, completed: true })
-          }
-        />
         <PlanEvents
           plans={plans}
           date={todayKey}
@@ -264,8 +255,8 @@ function DailyStats({
     {
       label: 'Day Streak',
       value: String(dailyStreak),
-      icon: <Flame size={16} color={colors.warningText} />,
-      bg: colors.warningSubtle,
+      icon: <Flame size={16} color={colors.purpleText} />,
+      bg: colors.purpleSubtle,
     },
     {
       label: 'Min Done',
@@ -275,7 +266,7 @@ function DailyStats({
     },
     {
       label: 'Tasks Done',
-      value: `${completedCount}/${totalTasks}`,
+      value: totalTasks === 0 ? '—' : `${completedCount}/${totalTasks}`,
       icon: <Target size={16} color={colors.successText} />,
       bg: colors.successSubtle,
     },
@@ -304,84 +295,6 @@ function DailyStats({
   );
 }
 
-function MissedSlots({
-  plans,
-  todayKey,
-  onToggle,
-}: {
-  plans: SchedulePlan[];
-  todayKey: string;
-  onToggle: (plan: SchedulePlan, event: ScheduleEvent) => void;
-}) {
-  const [open, setOpen] = useState(true);
-
-  const rows = useMemo(
-    () =>
-      plans
-        .flatMap((plan) =>
-          plan.events
-            .filter((event) => event.date < todayKey && !event.completed)
-            .map((event) => ({ plan, event })),
-        )
-        .sort(
-          (a, b) =>
-            b.event.date.localeCompare(a.event.date) ||
-            (a.event.startTime ?? '99:99').localeCompare(b.event.startTime ?? '99:99'),
-        ),
-    [plans, todayKey],
-  );
-
-  if (!rows.length) return null;
-
-  return (
-    <Card style={styles.sectionCard}>
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => setOpen((value) => !value)}
-        style={styles.sectionHead}
-      >
-        <View style={styles.rowCenter}>
-          <AlertTriangle size={16} color={colors.warningText} />
-          <AppText variant="label">
-            Catch-up ({rows.length} missed slot{rows.length === 1 ? '' : 's'})
-          </AppText>
-        </View>
-        {open ? (
-          <ChevronDown size={16} color={colors.textTertiary} />
-        ) : (
-          <ChevronRight size={16} color={colors.textTertiary} />
-        )}
-      </Pressable>
-
-      {open
-        ? rows.map(({ plan, event }) => (
-            <View key={`${plan.scheduleId}:${event.id}`} style={styles.slotRow}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Mark done"
-                hitSlop={8}
-                onPress={() => onToggle(plan, event)}
-                style={styles.slotBox}
-              >
-                <Check size={12} color={colors.textTertiary} />
-              </Pressable>
-              <View style={styles.flex}>
-                <AppText variant="body" numberOfLines={1}>
-                  {event.title}
-                </AppText>
-                <AppText variant="caption" color={colors.textTertiary} numberOfLines={1}>
-                  {shortDate(event.date)}
-                  {event.startTime ? ` · ${event.startTime}${event.endTime ? `–${event.endTime}` : ''}` : ''}
-                  {` · ${plan.name}`}
-                </AppText>
-              </View>
-            </View>
-          ))
-        : null}
-    </Card>
-  );
-}
-
 function PlanEvents({
   plans,
   date,
@@ -391,9 +304,12 @@ function PlanEvents({
   date: string;
   onToggle: (plan: SchedulePlan, event: ScheduleEvent) => void;
 }) {
-  const rows = plans.flatMap((plan) =>
-    plan.events.filter((event) => event.date === date).map((event) => ({ plan, event })),
-  );
+  const rows = [
+    ...plans.flatMap((plan) =>
+      plan.events.filter((event) => event.date === date).map((event) => ({ plan, event })),
+    ),
+    ...carriedRows(plans, date),
+  ];
 
   if (!rows.length) return null;
 
@@ -402,33 +318,37 @@ function PlanEvents({
       <View style={styles.sectionHead}>
         <AppText variant="label">Calendar plans</AppText>
       </View>
-      {rows.map(({ plan, event }) => (
-        <View key={`${plan.scheduleId}:${event.id}`} style={styles.slotRow}>
-          <Pressable
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: event.completed }}
-            hitSlop={8}
-            onPress={() => onToggle(plan, event)}
-            style={[styles.slotBox, event.completed && styles.slotBoxChecked]}
-          >
-            {event.completed ? <Check size={12} color={colors.onAccent} /> : null}
-          </Pressable>
-          <View style={styles.flex}>
-            <AppText
-              variant="body"
-              numberOfLines={1}
-              color={event.completed ? colors.textTertiary : colors.text}
-              style={event.completed ? styles.strike : undefined}
+      {rows.map(({ plan, event }) => {
+        const carried = event.date !== date;
+        return (
+          <View key={`${plan.scheduleId}:${event.id}`} style={styles.slotRow}>
+            <Pressable
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: event.completed }}
+              hitSlop={8}
+              onPress={() => onToggle(plan, event)}
+              style={[styles.slotBox, event.completed && styles.slotBoxChecked]}
             >
-              {event.title}
-            </AppText>
-            <AppText variant="caption" color={colors.textTertiary} numberOfLines={1}>
-              {event.startTime ? `${event.startTime}${event.endTime ? `–${event.endTime}` : ''} · ` : ''}
-              {plan.name}
-            </AppText>
+              {event.completed ? <Check size={12} color={colors.onAccent} /> : null}
+            </Pressable>
+            <View style={styles.flex}>
+              <AppText
+                variant="body"
+                numberOfLines={1}
+                color={event.completed ? colors.textTertiary : colors.text}
+                style={event.completed ? styles.strike : undefined}
+              >
+                {event.title}
+              </AppText>
+              <AppText variant="caption" color={carried ? colors.warningText : colors.textTertiary} numberOfLines={1}>
+                {carried ? `${shortDate(event.date)} · ` : ''}
+                {event.startTime ? `${event.startTime}${event.endTime ? `–${event.endTime}` : ''} · ` : ''}
+                {plan.name}
+              </AppText>
+            </View>
           </View>
-        </View>
-      ))}
+        );
+      })}
     </Card>
   );
 }
@@ -828,9 +748,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     padding: 10,
   },
-  editInput: { minHeight: 30, paddingHorizontal: space.sm, fontSize: 12 },
+  editInput: { minHeight: 40, paddingHorizontal: space.sm, fontSize: 14 },
   editTimeWrap: { width: 64, flexGrow: 0, flexShrink: 0 },
-  editTime: { minHeight: 30, paddingHorizontal: 6, fontSize: 12 },
+  editTime: { minHeight: 40, paddingHorizontal: 6, fontSize: 14 },
   diffRow: { flexDirection: 'row', gap: 4 },
   diffChip: {
     width: 22,

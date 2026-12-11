@@ -1,5 +1,14 @@
 export type Rating = 'again' | 'hard' | 'good' | 'easy';
 
+export type RevisionSeed = {
+  id: string;
+  concept: string;
+  stage: number;
+  dueDate: string;
+  completed: boolean;
+  lastReviewedAt?: string | null;
+};
+
 export const INTERVALS = [1, 3, 7, 21, 60] as const;
 export const MAX_STAGE = 4;
 
@@ -24,6 +33,43 @@ export function isDue(item: { dueDate: string }, today: Date = new Date()): bool
 
 function clampStage(n: number): number {
   return Math.max(0, Math.min(n, MAX_STAGE));
+}
+
+export function addConceptToRevisions<T extends RevisionSeed>(
+  items: T[],
+  concept: string,
+  today: Date = new Date(),
+): { items: T[]; item: T } {
+  const name = concept.trim();
+  const existing = items.find(
+    (item) => item.concept.trim().toLowerCase() === name.toLowerCase(),
+  );
+
+  if (existing && !existing.completed) return { items, item: existing };
+
+  const item = (existing
+    ? {
+        ...existing,
+        stage: 0,
+        dueDate: formatDate(today),
+        completed: false,
+        lastReviewedAt: null,
+      }
+    : {
+        id: `rev-${today.getTime()}-${Math.random().toString(36).slice(2, 7)}`,
+        concept: name,
+        stage: 0,
+        dueDate: formatDate(today),
+        completed: false,
+        lastReviewedAt: null,
+      }) as T;
+
+  return {
+    items: existing
+      ? items.map((entry) => (entry.id === existing.id ? item : entry))
+      : [...items, item],
+    item,
+  };
 }
 
 export function applyRating(

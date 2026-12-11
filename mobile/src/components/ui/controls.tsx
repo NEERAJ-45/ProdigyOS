@@ -120,7 +120,7 @@ const styles = StyleSheet.create({
     borderColor: colors.borderStrong,
     backgroundColor: colors.raised,
     color: colors.text,
-    fontSize: 15,
+    fontSize: 16,
   },
   chip: {
     paddingHorizontal: space.sm,

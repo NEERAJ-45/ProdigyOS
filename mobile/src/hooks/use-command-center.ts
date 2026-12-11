@@ -1,28 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 
-import { ApiError, apiGet } from '@/api/client';
-import type { CommandCenterData, DataSource, DemoReason } from '@/api/types';
-import { demoCommandCenter } from '@/data/demo-command-center';
-
-export type CommandCenterResult = {
-  data: CommandCenterData;
-  source: DataSource;
-  reason?: DemoReason;
-};
+import { apiGet } from '@/api/client';
+import type { CommandCenterData } from '@/api/types';
 
 export function useCommandCenter() {
-  return useQuery<CommandCenterResult>({
+  return useQuery<CommandCenterData>({
     queryKey: ['command-center'],
-    queryFn: async () => {
-      try {
-        const data = await apiGet<CommandCenterData>('/api/db/command-center');
-        return { data, source: 'live' as const };
-      } catch (error) {
-        const reason: DemoReason =
-          error instanceof ApiError && error.status === 401 ? 'unauthorized' : 'offline';
-        return { data: demoCommandCenter, source: 'demo' as const, reason };
-      }
-    },
+    queryFn: () => apiGet<CommandCenterData>('/api/db/command-center'),
     staleTime: 5 * 60 * 1000,
     retry: 0,
   });

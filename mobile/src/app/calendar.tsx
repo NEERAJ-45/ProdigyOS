@@ -1,4 +1,7 @@
 import { useRouter } from 'expo-router';
+import { useAudioPlayer } from 'expo-audio';
+import * as Haptics from 'expo-haptics';
+import keyClick from '../../assets/key-click.wav';
 import { Image } from 'expo-image';
 import fireImage from '../../assets/images/liveemoji-fire.webp';
 import { useReducedMotion } from 'react-native-reanimated';
@@ -11,7 +14,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Pencil,
-  Plus,
   Trash2,
 } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
@@ -101,6 +103,7 @@ function TextField({ label, containerStyle, ...props }: TextInputProps & { label
 
 export default function CalendarScreen() {
   const router = useRouter();
+  const click = useAudioPlayer(keyClick);
   const reduceMotion = useReducedMotion();
   const { data: plans = [], isLoading } = useSchedulePlans();
   const { data: completions } = useCompletions();
@@ -158,7 +161,6 @@ export default function CalendarScreen() {
     setEditing(null);
     setForm(emptyForm(date));
     setFormError('');
-    setDayOpen(false);
     setFormOpen(true);
   };
 
@@ -172,7 +174,6 @@ export default function CalendarScreen() {
       endTime: event.endTime ?? '',
     });
     setFormError('');
-    setDayOpen(false);
     setFormOpen(true);
   };
 
@@ -270,7 +271,8 @@ export default function CalendarScreen() {
             <Pressable
               key={plan.scheduleId}
               onPress={() => {
-                setActiveId(plan.scheduleId);
+                 setActiveId(plan.scheduleId);
+                 setDayOpen(false);
                 setSelectedDate(plan.startDate);
                 const [y, m, d] = plan.startDate.split('-').map(Number);
                 setMonth(new Date(y, m - 1, d));
@@ -309,7 +311,7 @@ export default function CalendarScreen() {
       ) : (
         <>
 
-            <ScrollView horizontal onLayout={({ nativeEvent }) => setCellWidth(Math.max(48, Math.floor(nativeEvent.layout.width / 7)))}>
+            <ScrollView horizontal contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }} onLayout={({ nativeEvent }) => setCellWidth(Math.max(48, Math.floor(nativeEvent.layout.width / 7)))}>
               <View style={{ width: cellWidth * 7 }}>
             <View style={styles.weekRow}>
               {WEEKDAYS.map((day) => (
@@ -336,9 +338,11 @@ export default function CalendarScreen() {
                     key={key}
                     onPress={() => {
                       setSelectedDate(key);
-                      setDayOpen(true);
+                      setDayOpen(key !== selectedDate || !dayOpen);
+                      void Haptics.selectionAsync().catch(() => {});
+                      if (click.isLoaded) void click.seekTo(0).then(() => click.play()).catch(() => {});
                     }}
-                    accessibilityState={{ selected: key === selectedDate }}
+                    accessibilityState={{ selected: key === selectedDate, expanded: key === selectedDate && dayOpen }}
                     accessibilityLabel={`${longDate(key)}, ${count} completions${
                       dayEvents.length ? `, ${dayEvents.length} scheduled` : ', nothing scheduled'
                     }`}
@@ -369,27 +373,23 @@ export default function CalendarScreen() {
         </>
       )}
 
-      <Modal visible={dayOpen} transparent animationType="fade" onRequestClose={() => setDayOpen(false)}>
-        <View style={styles.overlay}>
-          <Card style={styles.dialog}>
+      {activePlan && !isLoading && (
+          <Card>
             <View style={styles.dialogTitle}>
               <View style={styles.flex}>
                 <AppText variant="heading">{longDate(selectedDate)}</AppText>
-                <AppText variant="caption" color={colors.textSecondary}>
+                 {dayOpen && <AppText variant="caption" color={colors.textSecondary}>
                   {selectedEvents.length
                     ? `${selectedEvents.length} scheduled`
                     : 'Nothing scheduled'}
-                </AppText>
+                 </AppText>}
               </View>
-              <Pressable onPress={() => setDayOpen(false)} hitSlop={8} accessibilityLabel="Close">
-                <AppText variant="label" color={colors.textSecondary}>
-                  Close
-                </AppText>
-              </Pressable>
+              <Button variant="secondary" accessibilityLabel="Add task" onPress={() => openAdd(selectedDate)}>
+                <Button.Label className="text-center">Add +</Button.Label>
+              </Button>
             </View>
 
-            <ScrollView style={styles.dayList} contentContainerStyle={styles.dayListContent}>
-              {selectedEvents.map((event) => (
+              {dayOpen && selectedEvents.map((event) => (
                 <View key={event.id} style={styles.eventRow}>
                   <Checkbox
                     isSelected={event.completed}
@@ -424,17 +424,10 @@ export default function CalendarScreen() {
                   </Pressable>
                 </View>
               ))}
-            </ScrollView>
-
-            <Button variant="secondary" onPress={() => openAdd(selectedDate)}>
-              <Plus size={16} color={colors.text} />
-              <Button.Label>Add task</Button.Label>
-            </Button>
           </Card>
-        </View>
-      </Modal>
+      )}
 
-      <Modal visible={formOpen} transparent animationType="fade" onRequestClose={() => setFormOpen(false)}>
+      <Modal visible={formOpen} transparent animationType="none" onRequestClose={() => setFormOpen(false)}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.overlay}
@@ -529,6 +522,9 @@ const styles = StyleSheet.create({
   weekday: { width: `${100 / 7}%`, textAlign: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   cell: {
+    backgroundColor: colors.surface,
+    borderBottomWidth: 2,
+    borderBottomColor: colors.borderStrong,
     minWidth: 48,
     minHeight: 64,
     paddingHorizontal: 0,
@@ -553,8 +549,6 @@ const styles = StyleSheet.create({
   dialog: { width: '100%', maxWidth: 420, gap: space.md, maxHeight: '85%' },
   dialogTitle: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   dialogFooter: { flexDirection: 'row', justifyContent: 'flex-end', gap: space.sm },
-  dayList: { flexGrow: 0 },
-  dayListContent: { gap: space.sm },
   eventRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm },
   strike: { textDecorationLine: 'line-through' },
   formRow: { flexDirection: 'row', gap: space.md },

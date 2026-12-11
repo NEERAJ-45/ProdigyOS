@@ -1,40 +1,40 @@
 export const colors = {
   bg: '#0a0a0a',
-  surface: '#141414',
-  raised: '#1c1c1c',
-  sunken: '#0f0f0f',
-  border: '#1f1f1f',
-  borderStrong: '#2b2b2b',
-  borderControl: '#646464',
+  surface: '#121319',
+  raised: '#191b25',
+  sunken: '#0d0e13',
+  border: '#262938',
+  borderStrong: '#343850',
+  borderControl: '#6f7690',
 
-  text: '#ededed',
-  textSecondary: '#a3a3a3',
-  textTertiary: '#8a8a8a',
+  text: '#eef0f7',
+  textSecondary: '#a2a6b8',
+  textTertiary: '#7c8194',
 
-  accent: '#5a67a8',
-  accentPressed: '#4b568f',
-  accentText: '#adb6df',
-  accentSubtle: '#1d2340',
+  accent: '#6673b8',
+  accentPressed: '#5561a4',
+  accentText: '#b9c2ee',
+  accentSubtle: '#1c2038',
   onAccent: '#ffffff',
 
   success: '#4b9478',
-  successText: '#86c4ab',
+  successText: '#9fd8c0',
   successSubtle: '#12291f',
 
   warning: '#b8924c',
-  warningText: '#e3c48c',
+  warningText: '#ead2a2',
   warningSubtle: '#2b2110',
 
-  danger: '#b96a6a',
-  dangerText: '#e6b3b3',
-  dangerSubtle: '#2c1414',
+  danger: '#c96b6b',
+  dangerText: '#f0baba',
+  dangerSubtle: '#2e1515',
 
   info: '#4f9aaa',
-  infoText: '#9bcbd4',
+  infoText: '#a8dbe4',
   infoSubtle: '#112f36',
 
   purple: '#916fb1',
-  purpleText: '#c9b2dd',
+  purpleText: '#ddc7ef',
   purpleSubtle: '#2a1d37',
 } as const;
 
@@ -70,14 +70,14 @@ export const fonts = {
 } as const;
 
 export const type = {
-  display: { fontFamily: fonts.semibold, fontSize: 28, lineHeight: 32, letterSpacing: -0.3 },
-  title: { fontFamily: fonts.semibold, fontSize: 20, lineHeight: 25, letterSpacing: -0.2 },
-  heading: { fontFamily: fonts.semibold, fontSize: 17, lineHeight: 22 },
-  body: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 22 },
-  bodyStrong: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 22 },
-  label: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 18 },
-  caption: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 17 },
-  overline: { fontFamily: fonts.medium, fontSize: 11, lineHeight: 15, letterSpacing: 0.55 },
+  display: { fontFamily: fonts.semibold, fontSize: 30, lineHeight: 36, letterSpacing: -0.5 },
+  title: { fontFamily: fonts.semibold, fontSize: 22, lineHeight: 28, letterSpacing: -0.3 },
+  heading: { fontFamily: fonts.semibold, fontSize: 17, lineHeight: 24 },
+  body: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 24 },
+  bodyStrong: { fontFamily: fonts.medium, fontSize: 16, lineHeight: 24 },
+  label: { fontFamily: fonts.medium, fontSize: 14, lineHeight: 20 },
+  caption: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18 },
+  overline: { fontFamily: fonts.medium, fontSize: 11, lineHeight: 16, letterSpacing: 0.55 },
 } as const;
 
 export type TypeVariant = keyof typeof type;

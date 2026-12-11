@@ -1,24 +1,61 @@
+import type { Href } from 'expo-router';
 import { useRouter } from 'expo-router';
-import { ChevronRight, LogIn, LogOut } from 'lucide-react-native';
+import {
+  BarChart3,
+  BookOpen,
+  CalendarRange,
+  ChevronRight,
+  FolderKanban,
+  History,
+  Layers,
+  ListChecks,
+  LogIn,
+  LogOut,
+  Timer,
+  type LucideIcon,
+} from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ScreenShell } from '@/components/layout/screen-shell';
 import { FadeInSection } from '@/components/ui/fade-in';
 import { ScreenHeader } from '@/components/ui/screen-header';
-import { SectionHeader } from '@/components/ui/section';
+import { ListRow, SectionHeader } from '@/components/ui/section';
 import { Card } from '@/components/ui/surface';
 import { AppText } from '@/components/ui/text';
 import { useLogout, useSession } from '@/hooks/use-session';
 import { colors, space } from '@/theme/tokens';
 
-const UPCOMING = [
-  'Analytics',
-  'Patterns',
-  'Projects',
-  'Tasks',
-  'Focus timer',
-  'Weekly review',
-  'History',
+type Link = { title: string; meta: string; href: Href; icon: LucideIcon };
+
+const GROUPS: { title: string; links: Link[] }[] = [
+  {
+    title: 'Insights',
+    links: [
+      { title: 'Analytics', meta: 'Progress, streaks, activity', href: '/analytics', icon: BarChart3 },
+      { title: 'History', meta: 'Recent activity', href: '/history', icon: History },
+    ],
+  },
+  {
+    title: 'Plan',
+    links: [
+      { title: 'Weekly review', meta: 'This week’s sessions', href: '/weekly', icon: CalendarRange },
+      { title: 'Focus timer', meta: 'Pomodoro timer', href: '/focus', icon: Timer },
+    ],
+  },
+  {
+    title: 'Work',
+    links: [
+      { title: 'Projects', meta: 'Builds and features', href: '/projects', icon: FolderKanban },
+      { title: 'Docs', meta: 'Files, PDFs, and notes', href: '/docs', icon: BookOpen },
+      { title: 'Tasks', meta: 'Todo list and subtasks', href: '/tasks', icon: ListChecks },
+    ],
+  },
+  {
+    title: 'Practice',
+    links: [
+      { title: 'Patterns', meta: 'DSA patterns and company sets', href: '/patterns', icon: Layers },
+    ],
+  },
 ];
 
 export default function MoreScreen() {
@@ -68,21 +105,25 @@ export default function MoreScreen() {
         </Card>
       </FadeInSection>
 
-      <FadeInSection index={2}>
-        <View style={styles.section}>
-          <SectionHeader title="Coming next" />
-          <Card style={styles.listCard}>
-            {UPCOMING.map((item) => (
-              <View key={item} style={styles.row}>
-                <AppText variant="body" color={colors.textSecondary}>
-                  {item}
-                </AppText>
-                <ChevronRight size={16} color={colors.border} strokeWidth={1.75} />
-              </View>
-            ))}
-          </Card>
-        </View>
-      </FadeInSection>
+      {GROUPS.map((group, groupIndex) => (
+        <FadeInSection key={group.title} index={groupIndex + 2}>
+          <View style={styles.section}>
+            <SectionHeader title={group.title} />
+            <Card style={styles.listCard}>
+              {group.links.map(({ title, meta, href, icon: Icon }) => (
+                <ListRow
+                  key={title}
+                  leading={<Icon size={18} color={colors.textSecondary} strokeWidth={1.75} />}
+                  title={title}
+                  meta={meta}
+                  onPress={() => router.push(href)}
+                  trailing={<ChevronRight size={16} color={colors.textTertiary} strokeWidth={1.75} />}
+                />
+              ))}
+            </Card>
+          </View>
+        </FadeInSection>
+      ))}
     </ScreenShell>
   );
 }
@@ -91,11 +132,5 @@ const styles = StyleSheet.create({
   account: { gap: space.sm },
   action: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 44 },
   section: { gap: space.md },
-  listCard: { paddingVertical: space.sm },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: 44,
-  },
+  listCard: { paddingVertical: space.sm, gap: 2 },
 });

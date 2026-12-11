@@ -2,7 +2,11 @@ import { Platform } from 'react-native';
 
 import { getCookieHeader } from '@/api/session';
 
-const fallbackHost = Platform.OS === 'android' ? 'http://10.0.2.2:3000' : 'http://localhost:3000';
+const fallbackHost = __DEV__
+  ? Platform.OS === 'android'
+    ? 'http://10.0.2.2:3000'
+    : 'http://localhost:3000'
+  : 'https://prodigydevs.vercel.app';
 
 export const API_BASE = (process.env.EXPO_PUBLIC_API_URL ?? fallbackHost).replace(/\/$/, '');
 
@@ -51,3 +55,16 @@ export const apiSend = <T>(
   method: 'POST' | 'PUT' | 'DELETE' | 'PATCH',
   body?: unknown,
 ) => request<T>(path, { method, body });
+
+export async function apiFetch(path: string, init: RequestInit = {}) {
+  const cookie = await getCookieHeader();
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...init,
+    headers: {
+      ...(cookie ? { Cookie: cookie } : null),
+      ...(init.headers ?? null),
+    },
+  });
+  if (!res.ok) throw new ApiError(`Request failed with ${res.status}`, res.status);
+  return res;
+}

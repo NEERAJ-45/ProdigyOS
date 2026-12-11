@@ -1,6 +1,6 @@
 import { usePathname, useRouter, type Href } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { CalendarDays, LayoutDashboard, Map, Menu, RefreshCw } from 'lucide-react-native';
+import { CalendarDays, Layers, LayoutDashboard, Map, Menu, RefreshCw } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -14,6 +14,7 @@ const TABS: Tab[] = [
   { href: '/daily', label: 'Daily', icon: CalendarDays },
   { href: '/roadmaps', label: 'Roadmaps', icon: Map },
   { href: '/revision', label: 'Revision', icon: RefreshCw },
+  { href: '/patterns', label: 'Patterns', icon: Layers },
   { href: '/more', label: 'More', icon: Menu },
 ];
 
@@ -37,10 +38,10 @@ export function Dock() {
               Haptics.selectionAsync();
               router.replace(href);
             }}
-            style={styles.item}
+            style={[styles.item, isActive && styles.itemActive]}
           >
             <Icon size={22} color={color} strokeWidth={1.75} />
-            <AppText variant="overline" color={color} uppercase>
+            <AppText variant="overline" color={color} uppercase numberOfLines={1} style={styles.label}>
               {label}
             </AppText>
           </Pressable>
@@ -60,11 +61,14 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   item: {
-    minWidth: 56,
+    flex: 1,
+    minWidth: 0,
     minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
     gap: space.xs,
     borderRadius: radius.md,
   },
+  itemActive: { backgroundColor: colors.accentSubtle },
+  label: { fontSize: 10.5, letterSpacing: 0.1 },
 });

@@ -2,3 +2,40 @@
 @import 'uniwind';
 @import 'heroui-native/styles';
 @source '../node_modules/heroui-native/lib/module';
+@source '../components';
+
+@theme {
+  --color-background: #0a0a0a;
+  --color-foreground: #eef0f7;
+  --color-card: #121319;
+  --color-card-foreground: #eef0f7;
+  --color-popover: #171923;
+  --color-popover-foreground: #eef0f7;
+  --color-primary: #6673b8;
+  --color-primary-foreground: #ffffff;
+  --color-secondary: #1f2230;
+  --color-secondary-foreground: #e8eaf3;
+  --color-muted: #191b25;
+  --color-muted-foreground: #a2a6b8;
+  --color-accent: #232637;
+  --color-accent-foreground: #e8eaf3;
+  --color-destructive: #c96b6b;
+  --color-destructive-foreground: #ffffff;
+  --color-border: #262938;
+  --color-input: #262938;
+  --color-ring: #7b87c9;
+
+  --color-success: #4b9478;
+  --color-success-foreground: #d7efe4;
+  --color-warning: #b8924c;
+  --color-warning-foreground: #f2e2c2;
+  --color-info: #4f9aaa;
+  --color-info-foreground: #d3edf1;
+  --color-flame: #916fb1;
+  --color-flame-foreground: #e6d8f2;
+
+  --font-sans: 'Geist_400Regular';
+  --font-medium: 'Geist_500Medium';
+  --font-semibold: 'Geist_600SemiBold';
+  --font-bold: 'Geist_700Bold';
+}

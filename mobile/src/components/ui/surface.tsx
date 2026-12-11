@@ -84,8 +84,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
   },
   iconButton: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     borderRadius: radius.md,
     backgroundColor: colors.raised,
     borderWidth: 1,
